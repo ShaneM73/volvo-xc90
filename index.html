@@ -309,11 +309,8 @@ var fill = new T.DirectionalLight(0xbfd4ff, 0.35); fill.position.set(-6,3,-4); s
 function radialTex(stops){ var c=document.createElement('canvas'); c.width=c.height=256; var g=c.getContext('2d');
   var gr=g.createRadialGradient(128,128,0,128,128,128); stops.forEach(function(s){ gr.addColorStop(s[0],s[1]); });
   g.fillStyle=gr; g.fillRect(0,0,256,256); return new T.CanvasTexture(c); }
-var ground = new T.Mesh(new T.CircleGeometry(13,72), new T.MeshStandardMaterial({color:0x727987,roughness:0.92,metalness:0,map:radialTex([[0,'rgba(120,132,160,.26)'],[.45,'rgba(70,80,104,.12)'],[1,'rgba(40,46,60,0)']]), transparent:true, depthWrite:false}));
+var ground = new T.Mesh(new T.CircleGeometry(13,72), new T.MeshBasicMaterial({map:radialTex([[0,'rgba(120,132,160,.26)'],[.45,'rgba(70,80,104,.12)'],[1,'rgba(40,46,60,0)']]), transparent:true, depthWrite:false}));
 ground.rotation.x=-Math.PI/2; ground.position.y=-0.002; scene.add(ground);
-// Opaque central receiver allows physical spotlights to illuminate the road.
-var roadReceiver=new T.Mesh(new T.CircleGeometry(10,96),new T.MeshStandardMaterial({color:0x303640,roughness:0.94,metalness:0}));
-roadReceiver.rotation.x=-Math.PI/2;roadReceiver.position.y=-0.008;scene.add(roadReceiver);
 var rings = new T.Group(); scene.add(rings);
 [3.4,5.2,7.4].forEach(function(r){ var m=new T.Mesh(new T.RingGeometry(r,r+0.012,96), new T.MeshBasicMaterial({color:0xe3b24c, transparent:true, opacity:0.16, depthWrite:false})); m.rotation.x=-Math.PI/2; m.position.y=0.001; rings.add(m); });
 var shadow = new T.Mesh(new T.PlaneGeometry(7.4,3.6), new T.MeshBasicMaterial({map:radialTex([[0,'rgba(0,0,0,.85)'],[.55,'rgba(0,0,0,.5)'],[1,'rgba(0,0,0,0)']]), transparent:true, depthWrite:false}));
@@ -1067,29 +1064,19 @@ function initAccess(){
     var tex=new T.CanvasTexture(cv),m=new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending});
     var sp=new T.Sprite(m);sp.position.copy(V(xyz));sp.scale.set(size,size,1);c.pieces[i].add(sp);lampEffects.push({obj:sp,c:c});
   }
-  // Soft volumetric scattering approximation: tapered beam with radial and longitudinal falloff.
-  function beam(c,i,from,to,color,width,height,opacity){
-    var a=V(from),b=V(to),dir=b.clone().sub(a),len=dir.length(),geo=new T.CylinderGeometry(1,.045,len,48,12,true);
-    // Cylinder's narrow end is local -Y; light travels from narrow to broad end.
-    var mat=new T.ShaderMaterial({uniforms:{tint:{value:new T.Color(color)},strength:{value:opacity}},vertexShader:'varying vec3 vp; varying vec3 vn; varying vec2 uvB; void main(){uvB=uv;vec4 p=modelViewMatrix*vec4(position,1.0);vp=p.xyz;vn=normalize(normalMatrix*normal);gl_Position=projectionMatrix*p;}',fragmentShader:'uniform vec3 tint;uniform float strength;varying vec3 vp;varying vec3 vn;varying vec2 uvB;void main(){float edge=pow(abs(dot(normalize(vn),normalize(-vp))),1.7);float fall=pow(1.0-uvB.y,1.15)*smoothstep(0.0,0.055,uvB.y);gl_FragColor=vec4(tint,strength*edge*fall);}',transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,blending:T.AdditiveBlending});
-    var mesh=new T.Mesh(geo,mat),g=new T.Group();g.position.copy(a.clone().add(b).multiplyScalar(.5));g.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize());mesh.scale.set(width,1,height);g.add(mesh);c.pieces[i].add(g);lampEffects.push({obj:g,c:c});
-  }
-  // Ground footprints supplement direct illumination with a smooth low-beam cutoff.
-  function pool(c,i,x,z,length,width,color,opacity){
-    var cv=document.createElement('canvas');cv.width=256;cv.height=128;var ctx=cv.getContext('2d'),g=ctx.createRadialGradient(128,64,3,128,64,124);
-    g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(.35,'rgba(255,255,255,.52)');g.addColorStop(1,'rgba(255,255,255,0)');ctx.save();ctx.translate(128,64);ctx.scale(1,.51);ctx.translate(-128,-64);ctx.fillStyle=g;ctx.fillRect(0,-64,256,256);ctx.restore();
-    var tex=new T.CanvasTexture(cv),mat=new T.MeshBasicMaterial({map:tex,color:color,transparent:true,opacity:opacity,depthWrite:false,blending:T.AdditiveBlending});
-    var m=new T.Mesh(new T.PlaneGeometry(length,width),mat);m.rotation.x=-Math.PI/2;m.position.set(x,.009,z);c.pieces[i].add(m);lampEffects.push({obj:m,c:c});
-  }
+  // Lightweight visual effects only: ordinary unlit meshes and existing glow sprites.
+  // No spotlights, extra scene lights, custom shaders, or changing renderer light counts.
+  var beamMat=new T.MeshBasicMaterial({color:0xdcecff,transparent:true,opacity:0.075,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});
   [-1,1].forEach(function(sd,i){
-    glow(byId.headlights,i,[2.24,.875,sd*.62],'rgba(200,225,255,.35)',.17);
-    glow(byId.taillights,i,[-2.42,1.25,sd*.74],'rgba(255,35,25,.48)',.15);
-    var light=new T.SpotLight(0xe2edff,5.5,12,.36,.72,1.25);light.position.set(2.28,.83,sd*.62);
-    light.target.position.set(8,-.02,sd*.84);byId.headlights.pieces[i].add(light);byId.headlights.pieces[i].add(light.target);lampEffects.push({obj:light,c:byId.headlights});
-    beam(byId.headlights,i,[2.29,.84,sd*.62],[8.1,.20,sd*.91],0xc9e1ff,1.06,.43,.22);
-    pool(byId.headlights,i,5.4,sd*.85,6.0,2.5,0xc9e1ff,.50);
-    var rear=new T.PointLight(0xff2218,1.4,3.4,1.5);rear.position.set(-2.55,1.02,sd*.73);byId.taillights.pieces[i].add(rear);lampEffects.push({obj:rear,c:byId.taillights});
-    pool(byId.taillights,i,-3.25,sd*.73,2.1,1.4,0xff3020,.22);
+    var c=byId.headlights, start=V([2.28,.85,sd*.62]), end=V([6.45,.33,sd*.78]);
+    var d=end.clone().sub(start),len=d.length();
+    var cone=new T.Mesh(new T.CylinderGeometry(.84,.035,len,24,1,true),beamMat);
+    cone.position.copy(start.clone().add(end).multiplyScalar(.5));
+    cone.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());
+    c.pieces[i].add(cone);lampEffects.push({obj:cone,c:c});
+    glow(c,i,[2.24,.875,sd*.62],'rgba(200,225,255,.42)',.22);
+    glow(byId.taillights,i,[-2.42,1.25,sd*.74],'rgba(255,24,18,.75)',.42);
+    glow(byId.taillights,i,[-2.40,.96,sd*.76],'rgba(255,24,18,.62)',.30);
   });
   setLights(true);
 }
@@ -1097,8 +1084,7 @@ function setDoors(v){doorsOpen=!!v;var b=document.getElementById('doorsToggle');
 function setGate(v){gateOpen=!!v;var b=document.getElementById('gateToggle');b.setAttribute('aria-pressed',String(gateOpen));b.textContent=gateOpen?'Close tailgate':'Tailgate';if(gateOpen){if(bodyMode!=='solid')setBody('solid');setRotate(false);setMode('off');}}
 function setLights(v){
   lightsOn=!!v;LAMPW.emissiveIntensity=v?3.2:0;LAMPR.emissiveIntensity=v?2.6:0;
-  [LAMPW,LAMPR].forEach(function(m){var old=selCache.get(m);if(old){old.dispose();selCache.delete(m);}});
-  ['headlights','taillights','tailgate'].forEach(function(id){refresh(byId[id]);});
+  [LAMPW,LAMPR].forEach(function(m){var cached=selCache.get(m);if(cached){cached.emissive.copy(m.emissive);cached.emissiveIntensity=m.emissiveIntensity;}});
   var b=document.getElementById('lightsToggle');b.setAttribute('aria-pressed',String(lightsOn));b.textContent=lightsOn?'Lights on':'Lights off';
 }
 function updateAccess(dt){

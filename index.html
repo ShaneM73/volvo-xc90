@@ -770,13 +770,74 @@ function buildDashboard(p,modern){
 }
 C('dash','cabin','Dashboard','2016 Inscription dashboard with integrated Sensus display, upright air vents and wood inlays.',[],[0.05,1.3,0],function(p){buildDashboard(p,false);},{v:'16'});
 C('dash26','cabin','Dashboard','2026 dashboard with freestanding centre display, redesigned vents and horizontal trim.',[],[0.05,1.3,0],function(p){buildDashboard(p,true);},{v:'26'});
-C('console','cabin','Centre console','Sits on top of the battery tunnel between the front seats. It holds the gear selector, drive-mode control, cup holders and armrest.',[],[0,0.85,0],function(p){
-  var m=M('cabin',-0.6); cushion(p,TRIM,0.76,0.18,0.24,0.25,0.60,0,0,0.34);
-  cushion(p,LEATHER,0.31,0.08,0.23,-0.02,0.715,0,0,0.38);
-  cushion(p,CHROME,0.39,0.035,0.20,0.39,0.70,0,0,0.35);
-  [0.24,0.34].forEach(function(x){var ring=new T.Mesh(new T.TorusGeometry(0.041,0.005,10,28),TRIM);ring.rotation.x=Math.PI/2;ring.position.set(x,0.723,0);p.add(ring);p.cyl(TRIM,0.036,0.008,'y',x,0.72,0);});
-  cushion(p,TRIM,0.075,0.09,0.05,0.48,0.76,0,0.16,0.5);
-  p.cyl(CHROME,0.018,0.014,'y',0.58,0.73,0); });
+// Reference-photo-based XC90 center tunnel: lofted leather shoulders, recessed switchgear
+// and year-specific selectors. Vehicle nose is +X; driver's side is -Z.
+function consoleLoft(p,mat,sections){
+  var pos=[],ind=[],N=24;
+  sections.forEach(function(q){for(var j=0;j<N;j++){var t=j/N*Math.PI*2,c=Math.cos(t),v=Math.sin(t);pos.push(q[0],q[1]+Math.sign(v)*Math.pow(Math.abs(v),0.48)*q[3],Math.sign(c)*Math.pow(Math.abs(c),0.38)*q[2]);}});
+  for(var i=0;i<sections.length-1;i++)for(var j=0;j<N;j++){var k=i*N+j,l=i*N+(j+1)%N;ind.push(k,l,k+N,l,l+N,k+N);}
+  for(var j=1;j<N-1;j++){ind.push(0,j+1,j);var k=(sections.length-1)*N;ind.push(k,k+j,k+j+1);}
+  var g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(ind);g.computeVertexNormals();p.add(new T.Mesh(g,mat));
+}
+function consoleSweep(p,mat,points,width,height){
+  var curve=new T.CatmullRomCurve3(points.map(V)),pos=[],ind=[],N=16,S=40;
+  for(var i=0;i<=S;i++){var q=curve.getPoint(i/S), tangent=curve.getTangent(i/S),side=new T.Vector3(-tangent.z,0,tangent.x).normalize();for(var j=0;j<N;j++){var a=j/N*2*Math.PI;pos.push(q.x+side.x*width*Math.cos(a),q.y+height*Math.sin(a),q.z+side.z*width*Math.cos(a));}}
+  for(var i=0;i<S;i++)for(var j=0;j<N;j++){var k=i*N+j,l=i*N+(j+1)%N;ind.push(k,k+N,l,l,k+N,l+N);}
+  for(var j=1;j<N-1;j++){ind.push(0,j,j+1);var k=S*N;ind.push(k,k+j+1,k+j);}
+  var g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(ind);g.computeVertexNormals();p.add(new T.Mesh(g,mat));
+}
+function consoleWood(modern){
+  var cv=document.createElement('canvas');cv.width=256;cv.height=512;var ctx=cv.getContext('2d');
+  ctx.fillStyle=modern?'#8a8075':'#8f6245';ctx.fillRect(0,0,256,512);
+  for(var i=0;i<110;i++){ctx.strokeStyle=i%3?'rgba(48,28,18,.13)':'rgba(245,213,179,.15)';ctx.lineWidth=1+(i%4)*0.35;ctx.beginPath();var x=i*2.4;ctx.moveTo(x,0);for(var y=0;y<=512;y+=8)ctx.lineTo(x+Math.sin(y*.018+i*.55)*2.5+Math.sin(y*.006+i)*3,y);ctx.stroke();}
+  var t=new T.CanvasTexture(cv);t.encoding=T.sRGBEncoding;return new T.MeshStandardMaterial({map:t,roughness:0.48,metalness:0.03,side:T.DoubleSide});
+}
+function buildConsole(p,modern){
+  var leather=new T.MeshStandardMaterial({color:col(modern?'#c1b39d':'#ad8059'),roughness:0.78,metalness:0,side:T.DoubleSide});
+  var black=new T.MeshStandardMaterial({color:col('#17191b'),roughness:0.38,metalness:0.15,side:T.DoubleSide});
+  var thread=new T.MeshStandardMaterial({color:col(modern?'#e2d5c4':'#d9b48e'),roughness:0.9});
+  consoleLoft(p,black,[[-0.34,.56,.116,.12],[-0.27,.58,.135,.15],[-0.08,.59,.142,.16],[.13,.58,.132,.15],[.34,.59,.125,.15],[.51,.65,.13,.18],[.62,.73,.115,.17],[.66,.77,.08,.12]]);
+  // Recessed glossy tray with offset wood sliding lid, matching the asymmetric photo layout.
+  cushion(p,black,.60,.035,.205,.245,.735,0,0,.23);
+  var lid=new T.Mesh(new T.PlaneGeometry(.107,.34),consoleWood(modern));lid.rotation.x=-Math.PI/2;lid.rotation.z=Math.PI/2;lid.position.set(.16,.758,.052);p.add(lid);
+  cushion(p,CHROME,.014,.014,.105,.335,.764,.052,0,.45);
+  // Raised, flowing leather trim: flares near the dashboard and wraps into the armrest.
+  [-1,1].forEach(function(sd){
+    var pts=[[-.31,.746,sd*.105],[-.19,.763,sd*.127],[-.04,.755,sd*.126],[.14,.748,sd*.111],[.32,.765,sd*.108],[.47,.80,sd*.119],[.57,.858,sd*.123],[.64,.88,sd*.084]];
+    consoleSweep(p,leather,pts,.027,.027);
+    var seam=pts.map(function(q){return [q[0],q[1]+.023,q[2]-sd*.008];});p.tube(thread,seam,.0018,6);
+  });
+  cushion(p,leather,.34,.104,.267,-.17,.765,0,.02,.36);
+  p.tube(thread,[[-.32,.809,-.095],[-.22,.818,-.111],[-.06,.817,-.111],[.015,.797,-.092]],.0018,6);
+  p.tube(thread,[[-.32,.809,.095],[-.22,.818,.111],[-.06,.817,.111],[.015,.797,.092]],.0018,6);
+  // Selector sits on the driver side; the wood lid remains on the passenger side.
+  var z=-.052;
+  cushion(p,CHROME,.132,.016,.084,.43,.768,z,0,.36);
+  cushion(p,black,.116,.018,.070,.43,.780,z,0,.37);
+  if(!modern){
+    // Tall leather gaiter, backward-curving stem and sculpted black T6 shift grip.
+    var boot=new T.Mesh(new T.CylinderGeometry(.025,.047,.074,32,1),black);boot.position.set(.43,.816,z);boot.scale.set(1.17,1,.84);p.add(boot);
+    for(var i=0;i<5;i++){var y=.791+i*.012,rr=.045-i*.004;var fold=new T.Mesh(new T.TorusGeometry(rr,.0027,6,24),TRIM);fold.rotation.x=Math.PI/2;fold.position.set(.43,y,z);fold.scale.y=.84;p.add(fold);}
+    p.tube(CHROME,[[.43,.845,z],[.419,.883,z],[.405,.91,z]],.014,12);
+    cushion(p,black,.067,.085,.062,.405,.933,z,-.30,.50);
+    cushion(p,CHROME,.042,.032,.058,.399,.952,z,-.30,.42);
+    cushion(p,black,.042,.038,.052,.374,.921,z,-.3,.52);
+  }else{
+    // Short crystal-style T8 selector with faceted transparent head and metal base.
+    var crystal=new T.MeshPhysicalMaterial({color:col('#e2e8ef'),transparent:true,opacity:.78,roughness:.09,metalness:.06,clearcoat:1,side:T.DoubleSide});
+    cushion(p,CHROME,.056,.036,.055,.43,.805,z,0,.40);
+    var knob=new T.Mesh(new T.BoxGeometry(.058,.068,.055,1,1,1),crystal);knob.position.set(.428,.855,z);knob.rotation.z=-.16;p.add(knob);
+    cushion(p,CHROME,.061,.008,.058,.423,.89,z,-.16,.35);
+    p.box(black,.032,.016,.037,.397,.854,z,0,0,-.16);
+  }
+  // Knurled start/drive-mode rotary control and electronic parking brake.
+  p.cyl(CHROME,.023,.018,'y',.285,.774,z,undefined,36);p.cyl(black,.019,.009,'y',.285,.788,z);
+  for(var i=0;i<20;i++){var ang=i/20*Math.PI*2;p.cyl(TRIM,.0015,.011,'y',.285+.022*Math.cos(ang),.775,z+.022*Math.sin(ang),undefined,6);}
+  cushion(p,CHROME,.038,.012,.057,.211,.768,z,0,.4);cushion(p,black,.029,.013,.044,.211,.775,z,0,.4);
+  cushion(p,black,.035,.011,.050,.147,.766,z,0,.4);
+}
+C('console','cabin','Centre console','2016 Inscription leather-trimmed sculpted centre tunnel with wood storage cover, tall leather gear selector and drive-mode controls.',[],[0,0.85,0],function(p){buildConsole(p,false);},{v:'16'});
+C('console26','cabin','Centre console','2026 T8 centre tunnel with light leather shoulders, sliding trim cover and short crystal-style gear selector.',[],[0,0.85,0],function(p){buildConsole(p,true);},{v:'26'});
 
 /* ---------- 2016 T6 AWD parts ---------- */
 C('super','engine','Supercharger','A belt-driven Roots blower on the intake side. It gives boost from just above idle, before the turbo has enough exhaust flow. A clutch disconnects it at higher revs, once the turbo has taken over.',[['Type','Roots, belt-driven']],[0.75,1.2,0.3],function(p){
@@ -820,7 +881,7 @@ var ALT16 = {
   subR:{desc:'Carries the rear differential, the suspension links and the transverse leaf spring as one pre-assembled module.'},
   seats2:{desc:'Three separate seats that slide and fold. The saddle fuel tank sits directly below them.'},
   seats3:{desc:'Two seats that fold flat into the cargo floor. The rear differential sits just below and ahead of them, which is why the rear suspension is packaged so low.'},
-  console:{desc:'Sits on top of the centre tunnel between the front seats. It holds the gear selector, drive-mode control, cup holders and armrest.'},
+  console:{desc:'Sculpted leather-trimmed centre tunnel with wood sliding storage cover, tall leather gear selector and rotary drive controls.'},
   wheels:{specs:[['Tyres','275/45 R20'],['Rims','9 x 20 in'],['Driven','All four']]}
 };
 

@@ -25,7 +25,7 @@ For either year you can:
 
 The body is sized to published figures for the 2016 car: 4,950 mm long, 2,984 mm wheelbase, 1,776 mm tall, 238 mm ground clearance, 275/45 R20 tyres. Outputs, capacities and colour names come from Volvo press material, owner's-manual dimension tables and published spec sheets.
 
-Part shapes and positions are simplified. Everything is built from code, not from manufacturer CAD or a scan, so treat it as a teaching schematic. Paint swatches are on-screen approximations of the factory colours. The model carries no badges.
+Both years use the same optimized 2016 FBX-derived exterior (the 2026 exterior is a proxy, not the facelift). Internal mechanical parts remain procedural teaching schematics, not manufacturer CAD. Imported wheels spin about individually measured lateral axle centers. Paint swatches are on-screen approximations of the factory colours. The model carries no badges.
 
 ## Using your own body model
 
@@ -35,7 +35,7 @@ The file is read in your browser only. It is not uploaded, not saved, and not pa
 
 ## How it is built
 
-One file, `index.html`, with no build step. It loads [three.js](https://threejs.org/) r128 and OrbitControls from a CDN and generates all geometry at load time.
+Static `index.html` plus 9 ordered geometry scripts in `assets/`, with no build step. It loads [three.js](https://threejs.org/) r128 and OrbitControls from a CDN, decodes the quantized detailed geometry and generates the remaining mechanical components at load time.
 
 To run it locally, serve the folder and open it in a browser:
 

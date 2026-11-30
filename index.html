@@ -237,10 +237,20 @@ dl.spec dd{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-alig
         <span style="--c:#ffffff"><i></i>Torque</span>
       </div>
     </section>
-    <p class="note">Independent teaching schematic. Overall size follows published dimensions; part shapes and positions are simplified, not manufacturer drawings. Paint swatches approximate the factory colours on screen. Not affiliated with Volvo Cars.</p>
+    <p class="note">Both years use the same optimized 2016 FBX-derived exterior; the 2026 exterior is a proxy. Internal mechanical shapes and positions remain simplified teaching schematics, not manufacturer drawings. Paint swatches approximate the factory colours on screen. Not affiliated with Volvo Cars.</p>
   </aside>
 </div>
 
+<script>window.XC90GeometryChunks=[];</script>
+<script src="assets/xc90-model-00.js"></script>
+<script src="assets/xc90-model-01.js"></script>
+<script src="assets/xc90-model-02.js"></script>
+<script src="assets/xc90-model-03.js"></script>
+<script src="assets/xc90-model-04.js"></script>
+<script src="assets/xc90-model-05.js"></script>
+<script src="assets/xc90-model-06.js"></script>
+<script src="assets/xc90-model-07.js"></script>
+<script src="assets/xc90-model-08.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
@@ -795,8 +805,33 @@ var PAINTS = {
  ]
 };
 
+var detailedMeshes=null, detailedStatus="fallback";
+var detailedOriginals=[], detailedNew=[];
+// Imported wheel centers, measured from tire geometry; all spin axes are lateral (Z).
+var wheelCenters=[[1.4497414231300354,0.37977724079973996,-0.8284333348274231],[1.4555967450141907,0.37977724079973996,0.8340266644954681],[-1.5335236191749573,0.37977724079973996,-0.8284333348274231],[-1.5335233807563782,0.37977724079973996,0.8340266644954681]];
+function installDetailed(){
+ var materials={PAINT:PAINT,GLASS:GLASS,TRIM:TRIM,CHROME:CHROME,ALLOY:ALLOY,RUBBER:RUBBER,LAMPW:LAMPW,LAMPR:LAMPR};
+ var replaced=new Set(detailedMeshes.map(function(r){return r[0];}));
+ replaced.forEach(function(id){var c=byId[id];c.group.traverse(function(o){if(o.isMesh||o.isLine){detailedOriginals.push(o);}});});
+ function bytes(s){var b=atob(s), a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer;}
+ detailedMeshes.forEach(function(r){var c=byId[r[0]], p=c.pieces[Math.min(r[1],c.pieces.length-1)], geo=new T.BufferGeometry();
+ var quant=new Uint16Array(bytes(r[3])), pos=new Float32Array(quant.length);
+ for(var j=0;j<quant.length;j++){var axis=j%3;pos[j]=r[5][axis]+quant[j]*r[6][axis]/65535;}
+ var parent=p;
+ if(r[0]==='wheels'){parent=wheelSpins[r[1]];var center=wheelCenters[r[1]];parent.parent.position.set(center[0],center[1],center[2]);for(var j=0;j<pos.length;j+=3){pos[j]-=center[0];pos[j+1]-=center[1];pos[j+2]-=center[2];}}
+ geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setIndex(new T.BufferAttribute((r[7]===16?new Uint16Array(bytes(r[4])):new Uint32Array(bytes(r[4]))),1));geo.computeVertexNormals();
+ var mesh=new T.Mesh(geo,materials[r[2]]);mesh.userData.comp=c;mesh.userData.base=mesh.material;parent.add(mesh);pickables.push(mesh);detailedNew.push(mesh);
+ });
+ var obsolete=new Set(detailedOriginals);
+ pickables=pickables.filter(function(o){return !obsolete.has(o);});
+ detailedOriginals.forEach(function(o){if(o.parent)o.parent.remove(o);if(o.geometry)o.geometry.dispose();});
+ detailedOriginals=[];
+ detailedMeshes=null;
+}
+function syncDetailed(){detailedOriginals.forEach(function(o){o.visible=false;});detailedNew.forEach(function(o){o.visible=true;});}
+
 /* ---------- state ---------- */
-var variant='16', bodyMode='xray', lastBody='xray', e=0, eT=0, labelsOn=true, mode='off', selected=null, flowsDirty=true, pristine=true;
+var variant='16', bodyMode='solid', lastBody='solid', e=0, eT=0, labelsOn=true, mode='off', selected=null, flowsDirty=true, pristine=true;
 var custom=null;
 function inVar(c){ if(c.id==='custom') return !!custom; if(custom && c.sys==='body') return false; return !c.v || c.v===variant; }
 function tx(c,k){ var a = variant==='16' ? ALT16[c.id] : null; return (a && a[k]!==undefined) ? a[k] : c[k]; }
@@ -1036,11 +1071,14 @@ function tick(){
   if(frame%2===0) updateLabels();
 }
 
+try { detailedMeshes=JSON.parse(window.XC90GeometryChunks.join('')); if(detailedMeshes.length!==64) throw new Error('Incomplete detailed geometry'); installDetailed(); detailedStatus='ready'; } catch(err) { console.error('Detailed XC90 geometry:',err); }
+window.XC90GeometryChunks=[];
 setVariant('16');
+setBody('solid');
 SYS.body.comps.forEach(refresh);
 controls.autoRotate = !reduce; rotT.setAttribute('aria-pressed', String(!reduce));
 resize(); resetView(); measure();
-window.__xc90 = {ready:true, hasCustom:function(){ return custom ? custom.tris : 0; }, setBody:setBody, setVariant:setVariant, setPaint:setPaint, setExplode:function(v){ exIn.value=v; exIn.dispatchEvent(new Event('input')); }, select:function(id){ select(byId[id],true); }, count:comps.length};
+window.__xc90 = {ready:true, detailedStatus:detailedStatus, detailedMeshCount:detailedNew.length, wheelCenters:wheelCenters, hasCustom:function(){ return custom ? custom.tris : 0; }, setBody:setBody, setVariant:setVariant, setPaint:setPaint, setExplode:function(v){ exIn.value=v; exIn.dispatchEvent(new Event('input')); }, select:function(id){ select(byId[id],true); }, count:comps.length};
 tick();
 })();
 </script>

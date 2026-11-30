@@ -179,6 +179,11 @@ dl.spec dd{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-alig
       <button class="tog" id="rottog" type="button" aria-pressed="true">Rotate</button>
       <button class="tog" id="reset" type="button">Reset view</button>
     </div>
+    <div class="ctl"><span class="lbl">Access</span>
+      <button class="tog" id="doorsToggle" type="button" aria-pressed="false">Open doors</button>
+      <button class="tog" id="gateToggle" type="button" aria-pressed="false">Tailgate</button>
+      <button class="tog" id="lightsToggle" type="button" aria-pressed="true">Lights on</button>
+    </div>
     <div class="ctl"><span class="lbl">Paint</span>
       <div class="sw" id="paintsw" role="group" aria-label="Paint colour"></div><span id="paintname">Luminous Sand Metallic</span>
     </div>
@@ -1038,6 +1043,52 @@ function syncDetailed(){detailedOriginals.forEach(function(o){o.visible=false;})
 /* ---------- state ---------- */
 var variant='16', bodyMode='solid', lastBody='solid', e=0, eT=0, labelsOn=true, mode='off', selected=null, flowsDirty=true, pristine=true;
 var custom=null;
+var doorsOpen=false, gateOpen=false, lightsOn=true, accessParts=[], lampEffects=[];
+function initAccess(){
+  function hinged(id,i,pivot,axis,angle,gate){
+    var c=byId[id],piece=c.pieces[i],hinge=new T.Group(),inner=new T.Group();
+    hinge.position.copy(V(pivot));inner.position.copy(V(pivot)).multiplyScalar(-1);
+    var children=piece.children.slice();piece.add(hinge);hinge.add(inner);children.forEach(function(o){inner.add(o);});
+    accessParts.push({c:c,i:i,hinge:hinge,inner:inner,axis:axis,angle:angle,gate:gate,current:0});
+  }
+  // Front edge of each imported door; conventional forward hinges, mirrored left/right.
+  [-1,1].forEach(function(sd,i){
+    hinged('doorsF',i,[0.755,0.88,sd*0.805],'y',sd*1.05,false);
+    hinged('doorsR',i,[-0.285,0.91,sd*0.835],'y',sd*1.02,false);
+  });
+  hinged('tailgate',0,[-2.10,1.69,0],'z',-1.13,true);
+  // Rear lamp meshes remain attached to the fixed body; tailgate brake strip moves with gate.
+  function glow(c,i,xyz,color,size){
+    var cv=document.createElement('canvas');cv.width=cv.height=64;var ctx=cv.getContext('2d'),g=ctx.createRadialGradient(32,32,0,32,32,32);
+    g.addColorStop(0,'rgba(255,255,255,.75)');g.addColorStop(.22,color);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
+    var tex=new T.CanvasTexture(cv),m=new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending});
+    var sp=new T.Sprite(m);sp.position.copy(V(xyz));sp.scale.set(size,size,1);c.pieces[i].add(sp);lampEffects.push({obj:sp,c:c});
+  }
+  [-1,1].forEach(function(sd,i){
+    glow(byId.headlights,i,[2.24,.875,sd*.62],'rgba(200,225,255,.35)',.17);
+    glow(byId.taillights,i,[-2.42,1.25,sd*.74],'rgba(255,35,25,.48)',.15);
+    var light=new T.SpotLight(0xe2edff,1.0,8,.35,.65,1.6);light.position.set(2.27,.83,sd*.62);
+    light.target.position.set(7,.15,sd*.72);byId.headlights.pieces[i].add(light);byId.headlights.pieces[i].add(light.target);lampEffects.push({obj:light,c:byId.headlights});
+  });
+  setLights(true);
+}
+function setDoors(v){doorsOpen=!!v;var b=document.getElementById('doorsToggle');b.setAttribute('aria-pressed',String(doorsOpen));b.textContent=doorsOpen?'Close doors':'Open doors';if(doorsOpen){if(bodyMode!=='solid')setBody('solid');setRotate(false);setMode('off');}}
+function setGate(v){gateOpen=!!v;var b=document.getElementById('gateToggle');b.setAttribute('aria-pressed',String(gateOpen));b.textContent=gateOpen?'Close tailgate':'Tailgate';if(gateOpen){if(bodyMode!=='solid')setBody('solid');setRotate(false);setMode('off');}}
+function setLights(v){
+  lightsOn=!!v;LAMPW.emissiveIntensity=v?3.2:0;LAMPR.emissiveIntensity=v?2.6:0;
+  [LAMPW,LAMPR].forEach(function(m){var old=selCache.get(m);if(old){old.dispose();selCache.delete(m);}});
+  ['headlights','taillights','tailgate'].forEach(function(id){refresh(byId[id]);});
+  var b=document.getElementById('lightsToggle');b.setAttribute('aria-pressed',String(lightsOn));b.textContent=lightsOn?'Lights on':'Lights off';
+}
+function updateAccess(dt){
+  accessParts.forEach(function(a){var target=((a.gate?gateOpen:doorsOpen)&&!custom&&e<.02)?a.angle:0;a.current+= (target-a.current)*Math.min(1,dt*(reduce?60:6));a.hinge.rotation[a.axis]=a.current;});
+  lampEffects.forEach(function(a){a.obj.visible=lightsOn&&a.c.group.visible&&bodyMode==='solid'&&e<.02;});
+}
+function movingAnchor(c,i,a){
+  var p=accessParts.find(function(q){return q.c===c&&q.i===i;});
+  if(!p)return a.clone();
+  return a.clone().sub(p.hinge.position).applyEuler(p.hinge.rotation).add(p.hinge.position);
+}
 function inVar(c){ if(c.id==='custom') return !!custom; if(custom && c.sys==='body') return false; return !c.v || c.v===variant; }
 function tx(c,k){ var a = variant==='16' ? ALT16[c.id] : null; return (a && a[k]!==undefined) ? a[k] : c[k]; }
 var selCache=new Map();
@@ -1127,6 +1178,9 @@ document.getElementById('back').addEventListener('click',function(){ if(selected
 /* ---------- UI: controls ---------- */
 document.querySelectorAll('#bodyseg button').forEach(function(b){ b.addEventListener('click',function(){ setBody(b.dataset.v); }); });
 document.querySelectorAll('#yearseg button').forEach(function(b){ b.addEventListener('click',function(){ if(b.dataset.v!==variant) setVariant(b.dataset.v); }); });
+document.getElementById('doorsToggle').addEventListener('click',function(){setDoors(!doorsOpen);});
+document.getElementById('gateToggle').addEventListener('click',function(){setGate(!gateOpen);});
+document.getElementById('lightsToggle').addEventListener('click',function(){setLights(!lightsOn);});
 var exIn=document.getElementById('explode'), exVal=document.getElementById('exval');
 exIn.addEventListener('input',function(){ eT=exIn.value/100; exVal.textContent=exIn.value+'%'; });
 var labT=document.getElementById('labtog'), rotT=document.getElementById('rottog');
@@ -1238,7 +1292,7 @@ function updateLabels(){
   var solid = bodyMode==='solid' && e<0.2, list=[];
   comps.forEach(function(c){ var ok = c.group.visible && (!solid || c.ext);
     if(ok){ var best=2, np = solid ? c.pieces.length : 1;
-      for(var i=0;i<np;i++){ var a=c.anchors[i]; v3.copy(a).add(c.pieces[i].position).add(root.position);
+      for(var i=0;i<np;i++){ var a=movingAnchor(c,i,c.anchors[i]); v3.copy(a).add(c.pieces[i].position).add(root.position);
         if(solid){ v4.set(a.x-Math.max(-1.5,Math.min(1.5,a.x)), a.y-0.8, a.z); if(v4.dot(v5.copy(cam.position).sub(v3))<=0) continue; }
         v3.project(cam); if(v3.z<best && Math.abs(v3.x)<1 && Math.abs(v3.y)<1){ best=v3.z; c.sx=(v3.x*0.5+0.5)*w; c.sy=(-v3.y*0.5+0.5)*h; c.sz=v3.z; } }
       ok = best<1 && c.sx>x0 && c.sx+c.lw<x1 && c.sy>12 && c.sy<y1; }
@@ -1268,6 +1322,7 @@ function tick(){
     root.position.y=0.55*k; shadow.material.opacity=1-k*0.8; XR.paint.uniforms.b.value=0.022+0.24*k; XR.other.uniforms.b.value=0.02+0.12*k; XR.glass.uniforms.b.value=0.012+0.06*k;
     var dv=cam.position.clone().sub(controls.target).normalize(); controls.target.y=0.8+0.75*e; cam.position.copy(controls.target).addScaledVector(dv, baseDist*(1+0.75*e));
     flowsDirty=true; }
+  updateAccess(dt);
   controls.update();
   if(!reduce){ var sp=MODES[variant][mode].spin; if(sp) wheelSpins.forEach(function(s){ s.rotation.z-=sp*dt; }); if(fanSpin && (mode==='hybrid'||mode==='cruise'||mode==='awd')) fanSpin.rotation.x+=9*dt; }
   updateFlows(reduce?dt*0.4:dt);
@@ -1278,12 +1333,13 @@ function tick(){
 
 try { detailedMeshes=JSON.parse(window.XC90GeometryChunks.join('')); if(detailedMeshes.length!==64) throw new Error('Incomplete detailed geometry'); installDetailed(); alignDetailedInterior(); detailedStatus='ready'; } catch(err) { console.error('Detailed XC90 geometry:',err); }
 window.XC90GeometryChunks=[];
+initAccess();
 setVariant('16');
 setBody('solid');
 SYS.body.comps.forEach(refresh);
 controls.autoRotate = !reduce; rotT.setAttribute('aria-pressed', String(!reduce));
 resize(); resetView(); measure();
-window.__xc90 = {ready:true, detailedStatus:detailedStatus, detailedMeshCount:detailedNew.length, interiorFit:fitReport, wheelCenters:wheelCenters, hasCustom:function(){ return custom ? custom.tris : 0; }, setBody:setBody, setVariant:setVariant, setPaint:setPaint, setExplode:function(v){ exIn.value=v; exIn.dispatchEvent(new Event('input')); }, select:function(id){ select(byId[id],true); }, count:comps.length};
+window.__xc90 = {ready:true, detailedStatus:detailedStatus, detailedMeshCount:detailedNew.length, interiorFit:fitReport, wheelCenters:wheelCenters, hasCustom:function(){ return custom ? custom.tris : 0; }, setBody:setBody, setVariant:setVariant, setPaint:setPaint, setDoors:setDoors, setGate:setGate, setLights:setLights, setExplode:function(v){ exIn.value=v; exIn.dispatchEvent(new Event('input')); }, select:function(id){ select(byId[id],true); }, count:comps.length};
 tick();
 })();
 </script>

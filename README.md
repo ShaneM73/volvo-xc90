@@ -1,0 +1,43 @@
+# Volvo XC90 3D Cutaway
+
+A see-through, take-apart 3D model of the Volvo XC90 that runs in the browser.
+
+**[Launch the model](https://shanem73.github.io/volvo-xc90/)**
+
+## What it shows
+
+Two model years, switched from the top-left of the page:
+
+- **2016 Inscription, T6 AWD** (default). A 2.0 L supercharged and turbocharged four-cylinder, 8-speed automatic, angle gear, propeller shaft, rear coupling and differential.
+- **2026 T8 plug-in hybrid.** A turbo petrol engine on the front axle, an electric motor on the rear axle, and the battery in the centre tunnel where the 2016 car has its propeller shaft.
+
+For either year you can:
+
+- switch the body between **solid, X-ray and hidden**
+- drag the **explode** slider to pull the panels, drivetrain, suspension and cabin apart
+- click any of the 50-plus parts for a plain-language note on what it does
+- turn whole systems on and off (body, engine, driveline, high voltage, 12 V electrics, cooling, chassis, cabin)
+- play **power-flow** animations of fuel, torque and electricity
+- repaint the car in that year's **factory colours** (Luminous Sand Metallic is the 2016 default, Bright Dusk the 2026 default)
+
+## Accuracy
+
+The body is sized to published figures for the 2016 car: 4,950 mm long, 2,984 mm wheelbase, 1,776 mm tall, 238 mm ground clearance, 275/45 R20 tyres. Outputs, capacities and colour names come from Volvo press material, owner's-manual dimension tables and published spec sheets.
+
+Part shapes and positions are simplified. Everything is built from code, not from manufacturer CAD or a scan, so treat it as a teaching schematic. Paint swatches are on-screen approximations of the factory colours. The model carries no badges.
+
+## How it is built
+
+One file, `index.html`, with no build step. It loads [three.js](https://threejs.org/) r128 and OrbitControls from a CDN and generates all geometry at load time.
+
+To run it locally, serve the folder and open it in a browser:
+
+```
+python3 -m http.server
+```
+
+## Notes
+
+This is an independent educational project. It is not affiliated with or endorsed by Volvo Cars.
+
+Code is released under the [MIT License](LICENSE).

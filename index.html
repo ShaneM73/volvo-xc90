@@ -586,8 +586,43 @@ C('headlights','lv','LED headlights','Arrays of light-emitting diodes with their
   h(p,L); h(piece([1.75,0.1,0.1]),Rr); },{ext:true});
 C('taillights','lv','Tail lights','LED tail, brake and turn lamps. The brake lamps also come on during strong regenerative braking, even if you never touch the pedal.',[],[-1.9,0.1,-0.1],function(p,piece){
   var h=function(b,sd){ b.box(LAMPR,0.035,0.11,0.30,-2.55,0.80,sd*0.60); }; h(p,L); h(piece([-1.9,0.1,0.1]),Rr); },{ext:true});
-C('displays','lv','Driver display and touchscreen','A digital instrument cluster behind the wheel and a portrait centre touchscreen that runs navigation, climate and drive-mode controls.',[['Driver display','12.3 in'],['Centre screen','11.2 in']],[0.0,1.35,0],function(p){
-  p.box(SCREEN,0.012,0.11,0.29,0.672,1.065,-0.37,0,0,0.25); p.box(SCREEN,0.012,0.22,0.15,0.66,0.99,0,0,0,0.3); });
+// Original screen artwork based on XC90 cockpit references, not OEM screenshots.
+function cockpitTexture(kind){
+  var cv=document.createElement('canvas');cv.width=kind==='cluster'?768:384;cv.height=kind==='cluster'?300:640;
+  var ctx=cv.getContext('2d'),w=cv.width,h=cv.height;
+  ctx.fillStyle='#111820';ctx.fillRect(0,0,w,h);
+  function label(t,x,y,size,color){ctx.font=size+'px Arial';ctx.fillStyle=color||'#e8edf2';ctx.fillText(t,x,y);}
+  function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h);}
+  if(kind==='cluster'){
+    [195,573].forEach(function(x,i){ctx.strokeStyle='#7e98ad';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x,150,105,Math.PI*.72,Math.PI*2.28);ctx.stroke();for(var k=0;k<13;k++){var a=Math.PI*(.72+k*1.56/12);ctx.strokeStyle='#c8d4dd';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+Math.cos(a)*91,150+Math.sin(a)*91);ctx.lineTo(x+Math.cos(a)*101,150+Math.sin(a)*101);ctx.stroke();}label(i?'P':'0',x-17,167,48);label(i?'RPM':'mph',x-22,198,18);});
+    label('12:30',340,40,24);label('XC90',347,145,25);label('READY',342,185,17,'#9ed5ad');
+  }else if(kind==='16'){
+    label('12:30',20,30,18);label('LTE',320,30,16);
+    ['Navigation','Media','Phone','Car status'].forEach(function(t,i){var y=60+i*125;rect(12,y,w-24,113,i%2?'#25323e':'#334451');label(t,28,y+40,26);label(['Map view','Radio FM','Connect phone','All systems normal'][i],28,y+76,17,'#c1cdd5');});
+    rect(0,570,w,70,'#202a34');label('22°       AUTO       22°',29,612,24);
+  }else{
+    label('12:30',18,32,20);rect(12,52,w-24,325,'#9da99e');
+    ctx.strokeStyle='#dfe6dc';ctx.lineWidth=15;[[[0,80],[120,170],[260,190],[384,290]],[[60,55],[160,170],[150,360]],[[290,52],[270,200],[230,375]]].forEach(function(p){ctx.beginPath();p.forEach(function(q,i){if(i)ctx.lineTo(q[0],q[1]);else ctx.moveTo(q[0],q[1]);});ctx.stroke();});
+    ctx.fillStyle='#397acf';ctx.beginPath();ctx.arc(190,220,13,0,Math.PI*2);ctx.fill();label('Search destinations',28,90,20,'#24303a');
+    rect(12,392,w-24,100,'#293844');label('Media',30,429,24);label('Choose a source',30,460,18);
+    rect(12,506,w-24,55,'#344554');label('Maps     Phone     Car',24,541,22);
+    rect(0,575,w,65,'#202a34');label('22°       AUTO       22°',29,615,24);
+  }
+  var t=new T.CanvasTexture(cv);t.encoding=T.sRGBEncoding;return new T.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:0.25,roughness:0.35,metalness:0,side:T.DoubleSide});
+}
+function displayFace(p,mat,x,y,z,w,h,tilt){
+  var g=new T.Group();g.position.set(x,y,z);g.rotation.z=tilt||0;p.add(g);var b=new B(g);
+  b.box(TRIM,0.026,h+0.025,w+0.025,0,0,0);
+  var face=new T.Mesh(new T.PlaneGeometry(w,h),mat);face.rotation.y=-Math.PI/2;face.position.x=-0.014;b.add(face);
+}
+C('displays','lv','Driver display and touchscreen','Digital instrument cluster and integrated 2016 Sensus touchscreen.',[['Driver display','12.3 in'],['Centre screen','9 in']],[0,1.35,0],function(p){
+  displayFace(p,cockpitTexture('cluster'),0.615,1.085,-0.37,0.285,0.115,0.15);
+  displayFace(p,cockpitTexture('16'),0.605,0.997,0,0.124,0.192,0.12);
+},{v:'16'});
+C('displays26','lv','Driver display and touchscreen','Digital instrument cluster and freestanding 2026 Google-based centre display.',[['Driver display','12.3 in'],['Centre screen','11.2 in']],[0,1.35,0],function(p){
+  displayFace(p,cockpitTexture('cluster'),0.615,1.085,-0.37,0.285,0.115,0.15);
+  displayFace(p,cockpitTexture('26'),0.555,1.08,0,0.154,0.239,0.07);
+},{v:'26'});
 C('radar','lv','Front radar','Measures distance and closing speed to vehicles ahead for adaptive cruise control and automatic emergency braking.',[],[1.8,-0.1,0],function(p){ p.box(M('lv',1.2),0.04,0.07,0.09,2.39,0.56,0); });
 C('camera','lv','Windshield camera','Reads lane markings, signs, vehicles, cyclists and pedestrians. Its picture is fused with the radar to decide when to warn, steer or brake.',[],[0.45,1.45,0],function(p){ p.box(M('lv',1.2),0.07,0.035,0.11,0.22,1.54,0); p.cyl(TRIM,0.013,0.03,'x',0.265,1.54,0); });
 
@@ -646,8 +681,12 @@ C('arbs','chassis','Anti-roll bars','Each bar links the left and right wheels of
 C('steering','chassis','Steering wheel, column and electric rack','Turning the wheel twists a shaft down to a pinion that slides the rack left or right. An electric motor on the rack adds assistance, which also lets the car steer itself for lane keeping and parking.',[],[0,1.05,0],function(p,piece){
   var m=M('chassis',-0.2), d=M('chassis',-1.5), dir=new T.Vector3(0.54,-0.30,0).normalize();
   var w=new T.Mesh(new T.TorusGeometry(0.185,0.017,10,40),TRIM); w.position.set(0.44,1.00,-0.37); w.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),dir); p.add(w);
-  var sp=new T.Mesh(new T.BoxGeometry(0.34,0.035,0.02),TRIM); sp.position.copy(w.position); sp.quaternion.copy(w.quaternion); p.add(sp);
-  var hb=new T.Mesh(new T.CylinderGeometry(0.06,0.06,0.04,20),d); hb.position.copy(w.position); hb.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir); p.add(hb);
+  var wheelFace=new T.Group();wheelFace.position.copy(w.position);wheelFace.quaternion.copy(w.quaternion);p.add(wheelFace);var wb=new B(wheelFace);
+  wb.box(TRIM,0.33,0.045,0.033,0,0,0);wb.box(CHROME,0.049,0.14,0.025,0,-0.102,0);wb.box(TRIM,0.11,0.10,0.045,0,0,-0.008);
+  var badge=new T.Mesh(new T.CircleGeometry(0.028,32),CHROME);badge.position.z=-0.033;badge.rotation.y=Math.PI;wb.add(badge);
+  var inset=new T.Mesh(new T.CircleGeometry(0.022,32),TRIM);inset.position.z=-0.035;inset.rotation.y=Math.PI;wb.add(inset);
+  wb.box(CHROME,0.029,0.006,0.003,0,0,-0.038);
+  [-1,1].forEach(function(sd){wb.box(CHROME,0.06,0.047,0.008,sd*0.10,0,-0.019);for(var i=0;i<3;i++)wb.box(TRIM,0.014,0.015,0.009,sd*0.10+(i-1)*0.018,0,-0.025);});
   p.tube(m,[[0.44,1.00,-0.37],[0.98,0.70,-0.37]],0.02); p.tube(m,[[0.98,0.70,-0.37],[1.16,0.44,-0.32]],0.014);
   var r=piece([0,-0.12,0]); r.cyl(m,0.028,1.1,'z',1.18,0.40,0); r.cyl(d,0.05,0.16,'z',1.25,0.44,0.12); r.cyl(d,0.04,0.08,'y',1.17,0.43,-0.32);
   [L,Rr].forEach(function(sd){ r.tube(m,[[1.18,0.40,sd*0.55],[1.33,0.38,sd*0.70]],0.012); r.cyl(TRIM,0.04,0.10,'z',1.18,0.40,sd*0.50,0.025); }); });
@@ -705,17 +744,32 @@ C('seats2','cabin','Second-row seats','Three separate seats that slide and fold.
   var m=M('cabin'), d=M('cabin',-1.3); [-0.50,0,0.50].forEach(function(z){ seat(p,-0.80,z,0.42,0.62,m,d); }); });
 C('seats3','cabin','Third-row seats','Two seats that fold flat into the cargo floor. They sit above the rear electric drive unit, which is why the rear suspension is packaged so low.',[],[-0.15,1.0,0],function(p){
   var m=M('cabin'), d=M('cabin',-1.3); [-0.34,0.34].forEach(function(z){ seat(p,-1.57,z,0.39,0.69,m,d); }); });
-C('dash','cabin','Dashboard','Carries the displays, vents and front passenger airbag. Behind it are the climate unit, the steering column support and a cross-beam that ties the two sides of the body together.',[],[0.05,1.3,0],function(p){
-  var m=M('cabin',-0.9), d=M('cabin',-1.6); cushion(p,TRIM,0.34,0.18,1.51,0.80,1.00,0,0,0.32);
-  cushion(p,TRIM,0.18,0.10,0.38,0.72,1.105,-0.37,0,0.45);
-  var wood=new T.MeshStandardMaterial({color:col('#927454'),metalness:0.05,roughness:0.53});
-  cushion(p,wood,0.065,0.055,1.46,0.625,0.985,0,0,0.3);
-  [-0.63,-0.12,0.12,0.63].forEach(function(z){
-    cushion(p,CHROME,0.055,0.15,0.09,0.615,1.02,z,0,0.35);
-    p.box(TRIM,0.018,0.124,0.065,0.585,1.02,z);
-    for(var i=0;i<5;i++)p.box(STEEL,0.009,0.004,0.057,0.571,0.974+i*0.022,z);
-  });
-  cushion(p,TRIM,0.08,0.23,0.19,0.69,0.99,0,0.3,0.3); });
+function cockpitVent(p,z,y,w,h,x){
+  cushion(p,CHROME,0.045,h,w,x,y,z,0,0.3);
+  cushion(p,TRIM,0.035,h-0.013,w-0.012,x-0.016,y,z,0,0.3);
+  for(var i=0;i<6;i++)p.box(STEEL,0.009,0.003,w-0.025,x-0.035,y-h*0.35+i*h*0.14,z);
+  p.box(CHROME,0.013,0.012,0.024,x-0.041,y,z);
+}
+function buildDashboard(p,modern){
+  var wood=new T.MeshStandardMaterial({color:col(modern?'#655d50':'#927454'),metalness:0.03,roughness:0.56});
+  cushion(p,TRIM,0.38,0.16,1.48,0.82,1.04,0,0,0.28);
+  cushion(p,LEATHER,0.22,0.16,1.43,0.78,0.925,0,0,0.32);
+  cushion(p,TRIM,0.18,0.105,0.37,0.73,1.135,-0.37,0,0.4);
+  cushion(p,wood,0.065,modern?0.087:0.057,1.43,0.634,0.988,0,0,0.27);
+  p.box(CHROME,0.015,0.008,1.40,0.596,0.951,0);
+  cushion(p,TRIM,0.09,0.17,0.48,0.69,0.87,0.36,0,0.3);
+  p.box(TRIM,0.014,0.009,0.37,0.635,0.91,0.36);
+  cockpitVent(p,-0.65,1.025,0.085,0.125,0.625);cockpitVent(p,0.65,1.025,0.085,0.125,0.625);
+  [-1,1].forEach(function(sd){cockpitVent(p,sd*(modern?0.145:0.125),modern?1.01:1.02,modern?0.105:0.073,modern?0.105:0.205,0.625);});
+  if(!modern)cushion(p,TRIM,0.115,0.245,0.18,0.685,0.997,0,0.12,0.30);
+  else cushion(p,TRIM,0.16,0.11,0.13,0.64,1.03,0,0,0.35);
+  cushion(p,TRIM,0.08,0.05,0.29,0.615,0.858,0,0,0.28);
+  p.cyl(CHROME,0.018,0.014,'x',0.565,0.858,0);
+  [-0.1,-0.067,0.067,0.1].forEach(function(z){p.box(STEEL,0.009,0.012,0.022,0.567,0.858,z);});
+  [-0.47,0.47].forEach(function(z){for(var i=0;i<9;i++)p.box(TRIM,0.07,0.004,0.008,0.91,1.122,z+(i-4)*0.014);});
+}
+C('dash','cabin','Dashboard','2016 Inscription dashboard with integrated Sensus display, upright air vents and wood inlays.',[],[0.05,1.3,0],function(p){buildDashboard(p,false);},{v:'16'});
+C('dash26','cabin','Dashboard','2026 dashboard with freestanding centre display, redesigned vents and horizontal trim.',[],[0.05,1.3,0],function(p){buildDashboard(p,true);},{v:'26'});
 C('console','cabin','Centre console','Sits on top of the battery tunnel between the front seats. It holds the gear selector, drive-mode control, cup holders and armrest.',[],[0,0.85,0],function(p){
   var m=M('cabin',-0.6); cushion(p,TRIM,0.76,0.18,0.24,0.25,0.60,0,0,0.34);
   cushion(p,LEATHER,0.31,0.08,0.23,-0.02,0.715,0,0,0.38);

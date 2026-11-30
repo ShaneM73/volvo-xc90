@@ -751,11 +751,15 @@ function cockpitVent(p,z,y,w,h,x){
   p.box(CHROME,0.013,0.012,0.024,x-0.041,y,z);
 }
 function buildDashboard(p,modern){
-  var wood=new T.MeshStandardMaterial({color:col(modern?'#655d50':'#927454'),metalness:0.03,roughness:0.56});
+  var wood=consoleWood(modern); // Match the center-console veneer for each model year.
   cushion(p,TRIM,0.38,0.16,1.48,0.82,1.04,0,0,0.28);
   cushion(p,LEATHER,0.22,0.16,1.43,0.78,0.925,0,0,0.32);
   cushion(p,TRIM,0.18,0.105,0.37,0.73,1.135,-0.37,0,0.4);
-  cushion(p,wood,0.065,modern?0.087:0.057,1.43,0.634,0.988,0,0,0.27);
+  var veneer=cushion(p,wood,0.065,modern?0.087:0.057,1.43,0.634,0.988,0,0,0.27);
+  // Planar UVs on the fascia: grain follows the long lateral trim, as on the console lid.
+  var vp=veneer.geometry.attributes.position, uv=veneer.geometry.attributes.uv;
+  for(var i=0;i<vp.count;i++)uv.setXY(i,0.5+vp.getY(i)/(modern?0.087:0.057),0.5+vp.getZ(i)/1.43);
+  uv.needsUpdate=true;
   p.box(CHROME,0.015,0.008,1.40,0.596,0.951,0);
   cushion(p,TRIM,0.09,0.17,0.48,0.69,0.87,0.36,0,0.3);
   p.box(TRIM,0.014,0.009,0.37,0.635,0.91,0.36);

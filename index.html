@@ -876,7 +876,7 @@ function installDetailed(){
    for(var k=0;k<ix.length;k+=3){var dest=panelIds.has(findRoof(ix[k]))?glazing:opaque;dest.push(ix[k],ix[k+1],ix[k+2]);}
    if(glazing.length){
      geo.setIndex(opaque.concat(glazing));geo.clearGroups();geo.addGroup(0,opaque.length,0);geo.addGroup(opaque.length,glazing.length,1);
-     var sky=new T.MeshPhysicalMaterial({color:col('#526778'),metalness:0.05,roughness:0.10,transparent:true,opacity:0.22,side:T.DoubleSide,depthWrite:false,envMapIntensity:0.65});sky.userData.kind='glass';mat=[PAINT,sky];
+     var sky=new T.MeshPhysicalMaterial({color:col('#344550'),metalness:0.05,roughness:0.14,transparent:true,opacity:0.50,side:T.DoubleSide,depthWrite:false,envMapIntensity:0.65});sky.userData.kind='glass';mat=[PAINT,sky];
    }
  }
  var mesh=new T.Mesh(geo,mat);mesh.userData.comp=c;mesh.userData.base=mesh.material;parent.add(mesh);pickables.push(mesh);detailedNew.push(mesh);

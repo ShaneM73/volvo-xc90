@@ -237,7 +237,7 @@ dl.spec dd{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-alig
         <span style="--c:#ffffff"><i></i>Torque</span>
       </div>
     </section>
-    <p class="note">Both years use the same optimized 2016 FBX-derived exterior; the 2026 exterior is a proxy. Internal mechanical shapes and positions remain simplified teaching schematics, not manufacturer drawings. Paint swatches approximate the factory colours on screen. Not affiliated with Volvo Cars.</p>
+    <p class="note">Both years use the same optimized 2016 FBX-derived exterior; the 2026 exterior is a proxy. Interior upholstery, dashboard and console are original sculpted approximations. Selected engine-bay modules are fitted to the imported shell; mechanical shapes and locations remain teaching schematics, not manufacturer drawings. Paint swatches approximate the factory colours on screen. Not affiliated with Volvo Cars.</p>
   </aside>
 </div>
 
@@ -579,7 +579,7 @@ C('harness','lv','Wiring harness','Bundles of copper wire and data lines that re
   p.tube(m,[[1.3,1.0,-0.7],[1.9,1.0,-0.72],[2.3,0.88,-0.62],[2.34,0.93,-0.3],[2.34,0.93,0.3],[2.3,0.88,0.62]],r);
   p.tube(m,[[2.34,0.93,0.3],[2.15,0.96,0.42],[2.02,0.96,0.5]],r);
   p.tube(m,[[1.1,0.98,-0.68],[0.9,1.06,-0.5],[0.72,1.03,-0.37],[0.70,1.0,0]],r);
-  p.tube(m,[[0.9,1.06,-0.5],[0.78,1.24,-0.80],[0.32,1.60,-0.66],[0.28,1.615,-0.2],[0.30,1.585,0]],0.008);
+  p.tube(m,[[0.9,1.06,-0.5],[0.70,1.17,-0.69],[0.23,1.52,-0.58],[0.18,1.55,-0.2],[0.22,1.54,0]],0.008);
   [L,Rr].forEach(function(sd){ p.tube(m,[[-2.36,0.62,sd*0.2],[-2.46,0.72,sd*0.5],[-2.5,0.8,sd*0.6]],r); }); },{a:[0,0.33,-0.80]});
 C('headlights','lv','LED headlights','Arrays of light-emitting diodes with their own driver electronics. They use a fraction of the power of filament bulbs and can shade parts of the beam to avoid dazzling others.',[],[1.75,0.1,-0.1],function(p,piece){
   var h=function(b,sd){ b.box(TRIM,0.12,0.09,0.28,2.37,0.85,sd*0.60); b.box(LAMPW,0.03,0.06,0.25,2.432,0.85,sd*0.60); };
@@ -589,7 +589,7 @@ C('taillights','lv','Tail lights','LED tail, brake and turn lamps. The brake lam
 C('displays','lv','Driver display and touchscreen','A digital instrument cluster behind the wheel and a portrait centre touchscreen that runs navigation, climate and drive-mode controls.',[['Driver display','12.3 in'],['Centre screen','11.2 in']],[0.0,1.35,0],function(p){
   p.box(SCREEN,0.012,0.11,0.29,0.672,1.065,-0.37,0,0,0.25); p.box(SCREEN,0.012,0.22,0.15,0.66,0.99,0,0,0,0.3); });
 C('radar','lv','Front radar','Measures distance and closing speed to vehicles ahead for adaptive cruise control and automatic emergency braking.',[],[1.8,-0.1,0],function(p){ p.box(M('lv',1.2),0.04,0.07,0.09,2.39,0.56,0); });
-C('camera','lv','Windshield camera','Reads lane markings, signs, vehicles, cyclists and pedestrians. Its picture is fused with the radar to decide when to warn, steer or brake.',[],[0.45,1.45,0],function(p){ p.box(M('lv',1.2),0.07,0.035,0.11,0.30,1.585,0); p.cyl(TRIM,0.013,0.03,'x',0.345,1.58,0); });
+C('camera','lv','Windshield camera','Reads lane markings, signs, vehicles, cyclists and pedestrians. Its picture is fused with the radar to decide when to warn, steer or brake.',[],[0.45,1.45,0],function(p){ p.box(M('lv',1.2),0.07,0.035,0.11,0.22,1.54,0); p.cyl(TRIM,0.013,0.03,'x',0.265,1.54,0); });
 
 /* cooling and climate */
 C('radiator','cool','Radiator','Coolant heated by the engine flows through thin tubes while outside air passes over the fins and carries the heat away.',[],[1.3,0,0],function(p){
@@ -672,17 +672,57 @@ C('wheels','chassis','Wheels and tyres','The only parts that touch the road. Eac
   one(p,XF,L); one(piece([0,0,0.85]),XF,Rr); one(piece([0,0,-0.85]),XR_,L); one(piece([0,0,0.85]),XR_,Rr); },{ext:true});
 
 /* cabin */
-function seat(b,x,z,w,yc,m,d){ b.box(m,0.50,0.11,w,x,yc,z,0,0,0.06); b.box(m,0.11,0.62,w,x-0.30,yc+0.33,z,0,0,0.24); b.box(d,0.09,0.16,w*0.55,x-0.40,yc+0.73,z,0,0,0.15); }
+// Original lightweight sculpted upholstery; not OEM CAD.
+function cushion(b,mat,w,h,d,x,y,z,rz,power){
+  var g=new T.SphereGeometry(1,32,20), a=g.attributes.position;
+  function shape(v){return Math.sign(v)*Math.pow(Math.abs(v),power||0.48);}
+  for(var i=0;i<a.count;i++)a.setXYZ(i,shape(a.getX(i))*w/2,shape(a.getY(i))*h/2,shape(a.getZ(i))*d/2);
+  g.computeVertexNormals(); var mesh=new T.Mesh(g,mat); mesh.position.set(x,y,z); mesh.rotation.z=rz||0; return b.add(mesh);
+}
+var LEATHER=new T.MeshStandardMaterial({color:col('#a78b72'),roughness:0.78,metalness:0.0});
+var BOLSTER=new T.MeshStandardMaterial({color:col('#90745e'),roughness:0.78,metalness:0.0});
+var STITCH=new T.MeshStandardMaterial({color:col('#c4a990'),roughness:0.9});
+function seat(b,x,z,w,yc,m,d){
+  cushion(b,BOLSTER,0.52,0.12,w,x,yc,z,0.05);
+  cushion(b,LEATHER,0.43,0.09,w*0.68,x+0.035,yc+0.045,z,0.05);
+  [-1,1].forEach(function(sd){
+    cushion(b,BOLSTER,0.47,0.13,w*0.20,x+0.02,yc+0.065,z+sd*w*0.39,0.05,0.64);
+    cushion(b,BOLSTER,0.14,0.52,w*0.23,x-0.255,yc+0.30,z+sd*w*0.39,0.22,0.64);
+  });
+  cushion(b,BOLSTER,0.15,0.59,w*0.95,x-0.285,yc+0.30,z,0.22);
+  cushion(b,LEATHER,0.11,0.46,w*0.65,x-0.205,yc+0.31,z,0.22);
+  [-1,1].forEach(function(sd){
+    b.cyl(CHROME,0.009,0.12,'y',x-0.34,yc+0.60,z+sd*w*0.15);
+    b.box(TRIM,0.41,0.035,0.035,x,yc-0.12,z+sd*w*0.30);
+    b.tube(STITCH,[[x-0.16,yc+0.095,z+sd*w*0.30],[x+0.02,yc+0.105,z+sd*w*0.30],[x+0.20,yc+0.075,z+sd*w*0.30]],0.0025,6);
+  });
+  cushion(b,LEATHER,0.15,0.17,w*0.56,x-0.355,yc+0.69,z,0.13,0.65);
+  cushion(b,TRIM,0.08,0.10,0.045,x-0.13,yc-0.01,z+(z>0?-1:1)*w*0.52,0.15);
+}
 C('seats1','cabin','Front seats','Power-adjusted seats on rails bolted to the floor. Each frame is built to hold its occupant in a crash and carries a side airbag.',[],[0,1.0,-0.2],function(p,piece){
-  var m=M('cabin'), d=M('cabin',-1.3); var s=function(b,sd){ seat(b,0.10,sd*0.40,0.50,0.60,m,d); b.box(d,0.40,0.22,0.36,0.10,0.44,sd*0.40); }; s(p,L); s(piece([0,1.0,0.2]),Rr); });
+  var m=M('cabin'), d=M('cabin',-1.3); var s=function(b,sd){ seat(b,0.10,sd*0.40,0.50,0.60,m,d); cushion(b,TRIM,0.40,0.19,0.36,0.10,0.44,sd*0.40,0,0.40); }; s(p,L); s(piece([0,1.0,0.2]),Rr); });
 C('seats2','cabin','Second-row seats','Three separate seats that slide and fold. The fuel tank and the rear end of the battery tunnel sit directly below them.',[],[-0.05,1.0,0],function(p){
-  var m=M('cabin'), d=M('cabin',-1.3); [-0.50,0,0.50].forEach(function(z){ seat(p,-0.80,z,0.44,0.62,m,d); }); });
+  var m=M('cabin'), d=M('cabin',-1.3); [-0.50,0,0.50].forEach(function(z){ seat(p,-0.80,z,0.42,0.62,m,d); }); });
 C('seats3','cabin','Third-row seats','Two seats that fold flat into the cargo floor. They sit above the rear electric drive unit, which is why the rear suspension is packaged so low.',[],[-0.15,1.0,0],function(p){
-  var m=M('cabin'), d=M('cabin',-1.3); [-0.34,0.34].forEach(function(z){ seat(p,-1.68,z,0.42,0.78,m,d); }); });
+  var m=M('cabin'), d=M('cabin',-1.3); [-0.34,0.34].forEach(function(z){ seat(p,-1.57,z,0.39,0.69,m,d); }); });
 C('dash','cabin','Dashboard','Carries the displays, vents and front passenger airbag. Behind it are the climate unit, the steering column support and a cross-beam that ties the two sides of the body together.',[],[0.05,1.3,0],function(p){
-  var m=M('cabin',-0.9), d=M('cabin',-1.6); p.box(m,0.30,0.16,1.62,0.84,1.03,0); p.box(d,0.16,0.07,0.36,0.74,1.14,-0.37); p.box(d,0.06,0.05,1.55,0.71,0.97,0); });
+  var m=M('cabin',-0.9), d=M('cabin',-1.6); cushion(p,TRIM,0.34,0.18,1.51,0.80,1.00,0,0,0.32);
+  cushion(p,TRIM,0.18,0.10,0.38,0.72,1.105,-0.37,0,0.45);
+  var wood=new T.MeshStandardMaterial({color:col('#927454'),metalness:0.05,roughness:0.53});
+  cushion(p,wood,0.065,0.055,1.46,0.625,0.985,0,0,0.3);
+  [-0.63,-0.12,0.12,0.63].forEach(function(z){
+    cushion(p,CHROME,0.055,0.15,0.09,0.615,1.02,z,0,0.35);
+    p.box(TRIM,0.018,0.124,0.065,0.585,1.02,z);
+    for(var i=0;i<5;i++)p.box(STEEL,0.009,0.004,0.057,0.571,0.974+i*0.022,z);
+  });
+  cushion(p,TRIM,0.08,0.23,0.19,0.69,0.99,0,0.3,0.3); });
 C('console','cabin','Centre console','Sits on top of the battery tunnel between the front seats. It holds the gear selector, drive-mode control, cup holders and armrest.',[],[0,0.85,0],function(p){
-  var m=M('cabin',-0.6); p.box(m,0.75,0.16,0.22,0.28,0.62,0); p.box(M('cabin',0.8),0.30,0.06,0.20,0.03,0.73,0); p.cyl(M('cabin',1.8,{roughness:0.15}),0.02,0.05,'y',0.42,0.72,0); });
+  var m=M('cabin',-0.6); cushion(p,TRIM,0.76,0.18,0.24,0.25,0.60,0,0,0.34);
+  cushion(p,LEATHER,0.31,0.08,0.23,-0.02,0.715,0,0,0.38);
+  cushion(p,CHROME,0.39,0.035,0.20,0.39,0.70,0,0,0.35);
+  [0.24,0.34].forEach(function(x){var ring=new T.Mesh(new T.TorusGeometry(0.041,0.005,10,28),TRIM);ring.rotation.x=Math.PI/2;ring.position.set(x,0.723,0);p.add(ring);p.cyl(TRIM,0.036,0.008,'y',x,0.72,0);});
+  cushion(p,TRIM,0.075,0.09,0.05,0.48,0.76,0,0.16,0.5);
+  p.cyl(CHROME,0.018,0.014,'y',0.58,0.73,0); });
 
 /* ---------- 2016 T6 AWD parts ---------- */
 C('super','engine','Supercharger','A belt-driven Roots blower on the intake side. It gives boost from just above idle, before the turbo has enough exhaust flow. A clutch disconnects it at higher revs, once the turbo has taken over.',[['Type','Roots, belt-driven']],[0.75,1.2,0.3],function(p){
@@ -827,6 +867,33 @@ function installDetailed(){
  detailedOriginals.forEach(function(o){if(o.parent)o.parent.remove(o);if(o.geometry)o.geometry.dispose();});
  detailedOriginals=[];
  detailedMeshes=null;
+}
+// Fit selected schematic modules to the FBX-derived hood and front fascia.
+// Shift only assembled geometry and its anchors, never explosion vectors.
+var fitReport=[];
+function alignDetailedInterior(){
+  var shifts={radiator:[-0.13,-0.05,0],condenser:[-0.13,-0.05,0],fan:[-0.13,-0.05,0],intercooler:[-0.13,0,0],radar:[-0.10,0,0],intake:[-0.06,-0.07,0],ecm:[-0.08,-0.08,-0.03],fusebox:[0,-0.08,0.06],super:[-0.06,-0.07,0]};
+  var hood=byId.hood.group, ray=new T.Raycaster(), down=new T.Vector3(0,-1,0);
+  root.updateMatrixWorld(true);
+  Object.keys(shifts).forEach(function(id){
+    var c=byId[id], delta=V(shifts[id]);
+    if(['intake','ecm','fusebox','super'].indexOf(id)>=0){
+      var box=new T.Box3().setFromObject(c.group), extra=0;
+      // Sample a footprint inside the imported hood, with a 25mm clearance.
+      for(var i=0;i<3;i++)for(var j=0;j<3;j++){
+        var x=box.min.x+(box.max.x-box.min.x)*i/2+delta.x,z=box.min.z+(box.max.z-box.min.z)*j/2+delta.z;
+        ray.set(new T.Vector3(x,3,z),down);
+        var hit=ray.intersectObject(hood,true)[0];
+        if(hit)extra=Math.min(extra,hit.point.y-0.025-box.max.y-delta.y);
+      }
+      delta.y+=Math.max(-0.12,extra);
+    }
+    c.pieces.forEach(function(p,i){p.children.forEach(function(o){o.position.add(delta);});c.anchors[i].add(delta);});
+    Object.keys(F).forEach(function(k){F[k].anchors.forEach(function(a){if(a.c===c)a.p.add(delta);});});
+    fitReport.push({id:id,offset:delta.toArray()});
+  });
+  root.updateMatrixWorld(true);
+  flowsDirty=true;
 }
 function syncDetailed(){detailedOriginals.forEach(function(o){o.visible=false;});detailedNew.forEach(function(o){o.visible=true;});}
 
@@ -1071,14 +1138,14 @@ function tick(){
   if(frame%2===0) updateLabels();
 }
 
-try { detailedMeshes=JSON.parse(window.XC90GeometryChunks.join('')); if(detailedMeshes.length!==64) throw new Error('Incomplete detailed geometry'); installDetailed(); detailedStatus='ready'; } catch(err) { console.error('Detailed XC90 geometry:',err); }
+try { detailedMeshes=JSON.parse(window.XC90GeometryChunks.join('')); if(detailedMeshes.length!==64) throw new Error('Incomplete detailed geometry'); installDetailed(); alignDetailedInterior(); detailedStatus='ready'; } catch(err) { console.error('Detailed XC90 geometry:',err); }
 window.XC90GeometryChunks=[];
 setVariant('16');
 setBody('solid');
 SYS.body.comps.forEach(refresh);
 controls.autoRotate = !reduce; rotT.setAttribute('aria-pressed', String(!reduce));
 resize(); resetView(); measure();
-window.__xc90 = {ready:true, detailedStatus:detailedStatus, detailedMeshCount:detailedNew.length, wheelCenters:wheelCenters, hasCustom:function(){ return custom ? custom.tris : 0; }, setBody:setBody, setVariant:setVariant, setPaint:setPaint, setExplode:function(v){ exIn.value=v; exIn.dispatchEvent(new Event('input')); }, select:function(id){ select(byId[id],true); }, count:comps.length};
+window.__xc90 = {ready:true, detailedStatus:detailedStatus, detailedMeshCount:detailedNew.length, interiorFit:fitReport, wheelCenters:wheelCenters, hasCustom:function(){ return custom ? custom.tris : 0; }, setBody:setBody, setVariant:setVariant, setPaint:setPaint, setExplode:function(v){ exIn.value=v; exIn.dispatchEvent(new Event('input')); }, select:function(id){ select(byId[id],true); }, count:comps.length};
 tick();
 })();
 </script>

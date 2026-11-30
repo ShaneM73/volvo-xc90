@@ -575,12 +575,12 @@ C('fusebox','lv','Fuse box and central module','Fuses and relays protect every c
 C('ecm','lv','Engine control module','Reads dozens of sensors and decides, many times a second, how much fuel to inject, when to fire each spark and how hard the turbo should push.',[],[0.6,1.25,0.5],function(p){ p.box(M('lv',0.6,{metalness:0.8}),0.18,0.04,0.14,2.02,0.955,0.50); p.box(TRIM,0.03,0.03,0.10,1.92,0.955,0.50); });
 C('harness','lv','Wiring harness','Bundles of copper wire and data lines that reach every lamp, sensor, switch and control unit. The main trunk runs along the left sill.',[],[0,0.15,-0.45],function(p){
   var m=M('lv',0.2,{roughness:0.7,metalness:0.05}), r=0.011;
-  p.tube(m,[[1.2,0.96,-0.68],[1.0,0.6,-0.80],[0.8,0.33,-0.80],[-0.9,0.33,-0.80],[-1.1,0.42,-0.55],[-1.9,0.5,-0.55],[-2.2,0.52,-0.58],[-2.36,0.6,-0.3],[-2.36,0.62,0.2],[-2.24,0.66,0.3]],r);
-  p.tube(m,[[1.3,1.0,-0.7],[1.9,1.0,-0.72],[2.3,0.88,-0.62],[2.34,0.93,-0.3],[2.34,0.93,0.3],[2.3,0.88,0.62]],r);
-  p.tube(m,[[2.34,0.93,0.3],[2.15,0.96,0.42],[2.02,0.96,0.5]],r);
+  p.tube(m,[[1.2,0.88,-0.62],[1.0,0.6,-0.70],[0.8,0.36,-0.70],[-0.9,0.36,-0.70],[-1.1,0.42,-0.55],[-1.9,0.5,-0.55],[-2.2,0.52,-0.58],[-2.30,0.6,-0.3],[-2.30,0.62,0.2],[-2.24,0.66,0.3]],r);
+  p.tube(m,[[1.3,0.86,-0.62],[1.78,0.82,-0.65],[2.06,0.75,-0.58],[2.10,0.72,-0.30],[2.10,0.72,0.30],[2.06,0.75,0.58],[1.98,0.80,0.70]],r);
+  p.tube(m,[[2.10,0.72,0.30],[1.96,0.82,0.42],[1.94,0.875,0.47]],r);
   p.tube(m,[[1.1,0.98,-0.68],[0.9,1.06,-0.5],[0.72,1.03,-0.37],[0.70,1.0,0]],r);
   p.tube(m,[[0.9,1.06,-0.5],[0.70,1.17,-0.69],[0.23,1.52,-0.58],[0.18,1.55,-0.2],[0.22,1.54,0]],0.008);
-  [L,Rr].forEach(function(sd){ p.tube(m,[[-2.36,0.62,sd*0.2],[-2.46,0.72,sd*0.5],[-2.5,0.8,sd*0.6]],r); }); },{a:[0,0.33,-0.80]});
+  [L,Rr].forEach(function(sd){ p.tube(m,[[-2.30,0.62,sd*0.2],[-2.34,0.72,sd*0.5],[-2.36,0.8,sd*0.6]],r); }); },{a:[0,0.33,-0.80]});
 C('headlights','lv','LED headlights','Arrays of light-emitting diodes with their own driver electronics. They use a fraction of the power of filament bulbs and can shade parts of the beam to avoid dazzling others.',[],[1.75,0.1,-0.1],function(p,piece){
   var h=function(b,sd){ b.box(TRIM,0.12,0.09,0.28,2.37,0.85,sd*0.60); b.box(LAMPW,0.03,0.06,0.25,2.432,0.85,sd*0.60); };
   h(p,L); h(piece([1.75,0.1,0.1]),Rr); },{ext:true});

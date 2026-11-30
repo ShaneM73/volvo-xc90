@@ -860,7 +860,26 @@ function installDetailed(){
  var parent=p;
  if(r[0]==='wheels'){parent=wheelSpins[r[1]];var center=wheelCenters[r[1]];parent.parent.position.set(center[0],center[1],center[2]);for(var j=0;j<pos.length;j+=3){pos[j]-=center[0];pos[j+1]-=center[1];pos[j+2]-=center[2];}}
  geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setIndex(new T.BufferAttribute((r[7]===16?new Uint16Array(bytes(r[4])):new Uint32Array(bytes(r[4]))),1));geo.computeVertexNormals();
- var mesh=new T.Mesh(geo,materials[r[2]]);mesh.userData.comp=c;mesh.userData.base=mesh.material;parent.add(mesh);pickables.push(mesh);detailedNew.push(mesh);
+ // The imported panoramic panel is a separate welded island within the painted roof.
+ var mat=materials[r[2]];
+ if(r[0]==='roof' && r[2]==='PAINT'){
+   var ix=geo.index.array, n=quant.length/3, uf=new Int32Array(n), keys=new Map();
+   for(var k=0;k<n;k++)uf[k]=k;
+   function findRoof(k){while(uf[k]!==k){uf[k]=uf[uf[k]];k=uf[k];}return k;}
+   function weldRoof(a,b){uf[findRoof(a)]=findRoof(b);}
+   for(var k=0;k<n;k++){var key=quant[k*3]+','+quant[k*3+1]+','+quant[k*3+2];if(keys.has(key))weldRoof(k,keys.get(key));else keys.set(key,k);}
+   for(var k=0;k<ix.length;k+=3){weldRoof(ix[k],ix[k+1]);weldRoof(ix[k],ix[k+2]);}
+   var islands=new Map();
+   for(var k=0;k<ix.length;k+=3){var rootId=findRoof(ix[k]), island=islands.get(rootId);if(!island){island={min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],count:0};islands.set(rootId,island);}island.count++;for(var j=0;j<3;j++)for(var a=0;a<3;a++){var v=pos[ix[k+j]*3+a];island.min[a]=Math.min(island.min[a],v);island.max[a]=Math.max(island.max[a],v);}}
+   var panelIds=new Set();islands.forEach(function(g,id){if(g.count===270 && g.min[0]>-1.23 && g.max[0]<0.16 && g.min[1]>1.70 && g.min[2]>-0.47 && g.max[2]<0.47)panelIds.add(id);});
+   var opaque=[], glazing=[];
+   for(var k=0;k<ix.length;k+=3){var dest=panelIds.has(findRoof(ix[k]))?glazing:opaque;dest.push(ix[k],ix[k+1],ix[k+2]);}
+   if(glazing.length){
+     geo.setIndex(opaque.concat(glazing));geo.clearGroups();geo.addGroup(0,opaque.length,0);geo.addGroup(opaque.length,glazing.length,1);
+     var sky=new T.MeshPhysicalMaterial({color:col('#526778'),metalness:0.05,roughness:0.10,transparent:true,opacity:0.22,side:T.DoubleSide,depthWrite:false,envMapIntensity:0.65});sky.userData.kind='glass';mat=[PAINT,sky];
+   }
+ }
+ var mesh=new T.Mesh(geo,mat);mesh.userData.comp=c;mesh.userData.base=mesh.material;parent.add(mesh);pickables.push(mesh);detailedNew.push(mesh);
  });
  var obsolete=new Set(detailedOriginals);
  pickables=pickables.filter(function(o){return !obsolete.has(o);});

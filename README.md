@@ -19,12 +19,19 @@ For either year you can:
 - turn whole systems on and off (body, engine, driveline, high voltage, 12 V electrics, cooling, chassis, cabin)
 - play **power-flow** animations of fuel, torque and electricity
 - repaint the car in that year's **factory colours** (Luminous Sand Metallic is the 2016 default, Bright Dusk the 2026 default)
+- **load your own body model** (`.glb`, `.gltf`, `.fbx` or `.obj`) with the Body model button, or by dropping the file on the view
 
 ## Accuracy
 
 The body is sized to published figures for the 2016 car: 4,950 mm long, 2,984 mm wheelbase, 1,776 mm tall, 238 mm ground clearance, 275/45 R20 tyres. Outputs, capacities and colour names come from Volvo press material, owner's-manual dimension tables and published spec sheets.
 
 Part shapes and positions are simplified. Everything is built from code, not from manufacturer CAD or a scan, so treat it as a teaching schematic. Paint swatches are on-screen approximations of the factory colours. The model carries no badges.
+
+## Using your own body model
+
+The Body model button swaps the generated body for a model file from your own computer. The page scales it to the 4,950 mm body length, sets it on the ground over the generated mechanicals, and gives you Turn and Tip buttons in case it faces the wrong way or lies on its side. Solid, X-ray, the explode slider and the paint swatches all work on it.
+
+The file is read in your browser only. It is not uploaded, not saved, and not part of this repository, so use any model you have the right to use. A single uncompressed `.glb` works best; textures stored in separate files will not load.
 
 ## How it is built
 

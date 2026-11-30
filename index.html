@@ -87,9 +87,14 @@ dl.spec{margin:0;display:grid;grid-template-columns:1fr auto;gap:0}
 dl.spec dt,dl.spec dd{margin:0;padding:6px 0;border-top:1px solid rgba(255,255,255,.08);font-size:12.5px}
 dl.spec dt{color:var(--muted)}
 dl.spec dd{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;padding-left:12px}
-#info .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#back{border:1px solid var(--line);background:transparent;border-radius:6px;padding:2px 9px;font-size:12px;color:var(--muted)}
-#back:hover{color:var(--text);border-color:var(--gold)}
+.card .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#back,#mrem{border:1px solid var(--line);background:transparent;border-radius:6px;padding:2px 9px;font-size:12px;color:var(--muted)}
+#back:hover,#mrem:hover{color:var(--text);border-color:var(--gold)}
+#mine p{margin:8px 0 0}
+#mine .mrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#mname{font-family:var(--f-mono);font-size:12.5px;overflow-wrap:anywhere}
+#mmsg.err{color:#ff9a8a}
+#stage.drop::after{content:"Drop the model file to load it";position:absolute;inset:14px;display:grid;place-items:center;border:2px dashed var(--gold);border-radius:14px;background:rgba(10,13,19,.6);font:600 22px var(--f-display);letter-spacing:.04em;color:var(--gold);pointer-events:none}
 .hint{margin:10px 0 0 !important;font-size:12px !important;color:var(--muted) !important}
 
 .seg{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:9px;background:rgba(255,255,255,.05)}
@@ -177,6 +182,10 @@ dl.spec dd{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-alig
     <div class="ctl"><span class="lbl">Paint</span>
       <div class="sw" id="paintsw" role="group" aria-label="Paint colour"></div><span id="paintname">Luminous Sand Metallic</span>
     </div>
+    <div class="ctl"><span class="lbl">Body model</span>
+      <button class="tog" id="loadbtn" type="button">Load your own file</button>
+      <input id="modelfile" type="file" accept=".glb,.gltf,.fbx,.obj" aria-label="Body model file" hidden>
+    </div>
   </div></div>
 
   <aside id="right" aria-label="Details">
@@ -203,6 +212,16 @@ dl.spec dd{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-alig
         <p id="ddesc"></p>
         <dl class="spec" id="dspec"></dl>
       </div>
+    </section>
+    <section id="mine" class="panel card" aria-live="polite" hidden>
+      <div class="top"><span class="eyebrow">Your body model</span><button id="mrem" type="button">Remove</button></div>
+      <p id="mname"></p>
+      <p id="mmsg"></p>
+      <div class="mrow" id="mrow">
+        <button class="tog" id="mturn" type="button">Turn 90°</button>
+        <button class="tog" id="mtip" type="button">Tip 90°</button>
+      </div>
+      <p class="hint">The file is read in this browser only. It is not uploaded or saved, and it is gone when you close the page.</p>
     </section>
     <section id="flow" class="panel card">
       <div class="eyebrow">Power flow</div>
@@ -462,6 +481,7 @@ C('quarters','body','Rear quarter panels','Welded-in rear sides over the back wh
   p.add(body.quarterL); arch(p,L); belt(p,L,-1.04,-1.95); var q=piece([-0.45,0.15,1.0]); q.add(body.quarterR); arch(q,Rr); belt(q,Rr,-1.04,-1.95); });
 C('tailgate','body','Tailgate','A powered, top-hinged gate with the rear window. It opens onto the cargo floor behind the third row.',[],[-1.5,0.5,0],function(p){ p.add(body.tailgate); });
 C('bumperR','body','Rear bumper','Plastic cover over the rear crash beam, with the two exhaust outlets below it.',[],[-1.7,0,0],function(p){ p.box(TRIM,0.07,0.20,1.60,-2.548,0.53,0); p.box(CHROME,0.02,0.02,1.1,-2.586,0.60,0); });
+C('custom','body','Your body model','A model file loaded from this device. It stands in for the generated body panels and is not uploaded or saved.',[],[0,2.3,0],function(p){},{a:[0,1.2,0]});
 C('floor','body','Underbody','The floor pan and flat undertray. The battery sits in its centre tunnel, and the fuel tank, exhaust and both subframes bolt up from below.',[],[0,-0.45,0],function(p){ p.add(body.floor); },{ext:false});
 
 /* engine, fuel, exhaust */
@@ -777,7 +797,8 @@ var PAINTS = {
 
 /* ---------- state ---------- */
 var variant='16', bodyMode='xray', lastBody='xray', e=0, eT=0, labelsOn=true, mode='off', selected=null, flowsDirty=true, pristine=true;
-function inVar(c){ return !c.v || c.v===variant; }
+var custom=null;
+function inVar(c){ if(c.id==='custom') return !!custom; if(custom && c.sys==='body') return false; return !c.v || c.v===variant; }
 function tx(c,k){ var a = variant==='16' ? ALT16[c.id] : null; return (a && a[k]!==undefined) ? a[k] : c[k]; }
 var selCache=new Map();
 function selClone(m){ var c=selCache.get(m); if(!c){ c=m.clone(); if(c.emissive){ c.emissive=col('#ffd27a'); c.emissiveIntensity=0.55; } selCache.set(m,c); } return c; }
@@ -795,17 +816,18 @@ function setBody(v){ bodyMode=v; if(v!=='hidden') lastBody=v; SYS.body.visible =
 function setMode(v){ mode=v; var on=MODES[variant][v].flows; Object.keys(F).forEach(function(k){ var s=on.indexOf(k)>=0; F[k].line.visible=s; F[k].dots.forEach(function(d){ d.visible=s; }); });
   document.getElementById('flowtext').textContent=MODES[variant][v].text;
   document.querySelectorAll('#flowseg button').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.v===v)); }); flowsDirty=true; }
-function setPaint(i){ var p=PAINTS[variant][i]; PAINT.color.copy(col(p.hex)); PAINT.metalness=p.m; PAINT.roughness=p.r;
+function setPaint(i, byUser){ var p=PAINTS[variant][i]; PAINT.color.copy(col(p.hex)); PAINT.metalness=p.m; PAINT.roughness=p.r;
   var c=new T.Color(p.hex), h={h:0,s:0,l:0}; c.getHSL(h); c.setHSL(h.h, h.s<0.06 ? h.s : Math.min(1,h.s*1.9+0.12), Math.max(h.l,0.64)); XR.paint.uniforms.c.value.copy(c);
   var old=selCache.get(PAINT); if(old){ old.dispose(); selCache.delete(PAINT); } if(selected && selected.sys==='body') refresh(selected);
+  if(byUser && custom){ custom.paint.forEach(function(mt){ if(mt.color) mt.color.copy(col(p.hex)); if('metalness' in mt){ mt.metalness=p.m; mt.roughness=p.r; } mt.needsUpdate=true;
+      var oc=selCache.get(mt); if(oc){ oc.dispose(); selCache.delete(mt); } }); if(selected===custom.c) refresh(custom.c); }
   document.getElementById('paintname').textContent=p.name;
   document.querySelectorAll('#paintsw button').forEach(function(b,ix){ b.setAttribute('aria-pressed', String(ix===i)); }); }
 function setVariant(v){
   variant=v;
   document.querySelectorAll('#yearseg button').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.v===v)); });
   if(selected && !inVar(selected)) select(selected);
-  comps.forEach(function(c){ var n=tx(c,'name'); c.btn.textContent=n; c.lab.lastChild.textContent=n; c.btn.hidden=!inVar(c); });
-  ORDER.forEach(function(k){ var s=SYS[k], n=s.comps.filter(inVar).length; s.ct.textContent=n; s.el.hidden = n===0; });
+  syncParts();
   var o=OV[v]; document.getElementById('vname').textContent=o.tag; document.getElementById('ovh').textContent=o.h; document.getElementById('ovp').textContent=o.p;
   fillSpec(document.getElementById('ovspec'), o.specs);
   if(selected) fillDetail(selected);
@@ -814,10 +836,12 @@ function setVariant(v){
   document.getElementById('lg-elec').hidden = v==='16';
   setMode(reduce ? 'off' : DEFMODE[v]);
   var sw=document.getElementById('paintsw'); sw.textContent='';
-  PAINTS[v].forEach(function(p,ix){ var b=document.createElement('button'); b.type='button'; b.style.setProperty('--c',p.hex); b.title=p.name; b.setAttribute('aria-label',p.name); b.addEventListener('click',function(){ setPaint(ix); }); sw.appendChild(b); });
+  PAINTS[v].forEach(function(p,ix){ var b=document.createElement('button'); b.type='button'; b.style.setProperty('--c',p.hex); b.title=p.name; b.setAttribute('aria-label',p.name); b.addEventListener('click',function(){ setPaint(ix,true); }); sw.appendChild(b); });
   setPaint(0);
   applyVisibility(); measure(); flowsDirty=true;
 }
+function syncParts(){ comps.forEach(function(c){ var n=tx(c,'name'); c.btn.textContent=n; c.lab.lastChild.textContent=n; c.btn.hidden=!inVar(c); });
+  ORDER.forEach(function(k){ var s=SYS[k], n=s.comps.filter(inVar).length; s.ct.textContent=n; s.el.hidden = n===0; }); }
 function fillSpec(dl, rows){ dl.textContent=''; rows.forEach(function(r){ var a=document.createElement('dt'); a.textContent=r[0]; var b=document.createElement('dd'); b.textContent=r[1]; dl.appendChild(a); dl.appendChild(b); }); }
 function fillDetail(c){ var s=SYS[c.sys], chip=document.getElementById('dchip'); chip.style.setProperty('--c',s.color); chip.lastChild.textContent=s.name;
   document.getElementById('dname').textContent=tx(c,'name'); document.getElementById('ddesc').textContent=tx(c,'desc'); fillSpec(document.getElementById('dspec'), tx(c,'specs')); }
@@ -870,6 +894,72 @@ labT.addEventListener('click',function(){ labelsOn=!labelsOn; labT.setAttribute(
 function setRotate(v){ controls.autoRotate=v; rotT.setAttribute('aria-pressed',String(v)); }
 rotT.addEventListener('click',function(){ setRotate(!controls.autoRotate); });
 document.getElementById('reset').addEventListener('click',function(){ pristine=true; resetView(); });
+
+/* ---------- your own body model: read from this device, never uploaded ---------- */
+var CDN='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/', libs={};
+function need(path){ if(!libs[path]) libs[path]=new Promise(function(res,rej){ var sc=document.createElement('script'); sc.src=CDN+path; sc.onload=function(){ res(); };
+    sc.onerror=function(){ libs[path]=null; rej(new Error('The reader for this file type did not download. Check the connection and try again.')); }; document.head.appendChild(sc); }); return libs[path]; }
+function readFile(file, asText){ return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res(r.result); }; r.onerror=function(){ rej(new Error('The browser could not read that file.')); };
+  if(asText) r.readAsText(file); else r.readAsArrayBuffer(file); }); }
+function parseModel(file){ var ext=(file.name.split('.').pop()||'').toLowerCase();
+  if(ext==='glb'||ext==='gltf') return need('loaders/GLTFLoader.js').then(function(){ return readFile(file); }).then(function(buf){ return new Promise(function(res,rej){
+      new T.GLTFLoader().parse(buf,'',function(g){ res(g.scene); },function(){ rej(new Error('That glTF file could not be read. Export a single, uncompressed .glb (no Draco, no separate .bin or texture files).')); }); }); });
+  if(ext==='fbx') return need('libs/fflate.min.js').then(function(){ return need('loaders/FBXLoader.js'); }).then(function(){ return readFile(file); }).then(function(buf){ try{ return new T.FBXLoader().parse(buf,''); }catch(err){ throw new Error('That FBX file could not be read. Binary FBX 6.4 or later and ASCII FBX 7.0 or later are supported; re-export it, or save it as .glb.'); } });
+  if(ext==='obj') return need('loaders/OBJLoader.js').then(function(){ return readFile(file,true); }).then(function(txt){ try{ return new T.OBJLoader().parse(txt); }catch(err){ throw new Error('That OBJ file could not be read.'); } });
+  return Promise.reject(new Error('Use a .glb, .gltf, .fbx or .obj file.')); }
+var mineEl=document.getElementById('mine'), mName=document.getElementById('mname'), mMsg=document.getElementById('mmsg'), mRow=document.getElementById('mrow');
+function mineShow(name,msg,err,ready){ mineEl.hidden=false; mName.textContent=name||''; mMsg.textContent=msg||''; mMsg.className=err?'err':''; mRow.hidden=!ready; document.getElementById('mrem').hidden=!ready; }
+function fitModel(auto){
+  var m=custom, piece=m.c.pieces[0], inv=new T.Matrix4(), box=new T.Box3(), size=new T.Vector3(), ctr=new T.Vector3();
+  var turn=function(){ m.rot.rotation.set(m.tip*Math.PI/2, m.yaw*Math.PI/2, 0); };
+  var meas=function(){ root.updateMatrixWorld(true); box.setFromObject(m.rot); box.applyMatrix4(inv.copy(piece.matrixWorld).invert()); box.getSize(size); box.getCenter(ctr); };
+  m.holder.position.set(0,0,0); m.holder.scale.setScalar(1); turn(); meas();
+  if(auto){ if(size.y>size.x && size.y>size.z){ m.tip=1; turn(); meas(); } if(size.z>size.x){ m.yaw=1; turn(); meas(); } }
+  m.holder.scale.setScalar(4.95/Math.max(size.x,size.z,1e-9)); meas();
+  m.holder.position.set(-0.055-ctr.x, -box.min.y, -ctr.z); meas();
+  m.c.anchors[0].set(ctr.x, box.max.y, ctr.z); m.size=size.clone();
+}
+function removeModel(){ if(!custom) return; var m=custom; if(selected===m.c) select(m.c);
+  m.obj.traverse(function(o){ if(!o.isMesh) return; o.geometry.dispose(); (Array.isArray(o.material)?o.material:[o.material]).forEach(function(mt){ if(!mt) return; var oc=selCache.get(mt); if(oc){ oc.dispose(); selCache.delete(mt); } if(mt.map) mt.map.dispose(); mt.dispose(); }); });
+  m.c.pieces[0].remove(m.holder); custom=null; mineEl.hidden=true; syncParts(); applyVisibility(); }
+function useModel(obj, name){
+  var c=byId.custom, piece=c.pieces[0], holder=new T.Group(), rot=new T.Group(); rot.rotation.order='YXZ'; rot.add(obj); holder.add(rot);
+  var tris=0, mats=new Map();
+  obj.traverse(function(o){ if(o.isLight||o.isCamera){ o.visible=false; return; } if(!o.isMesh) return;
+    var g=o.geometry, n = g.index ? g.index.count/3 : (g.attributes.position ? g.attributes.position.count/3 : 0); tris+=n;
+    if(!g.attributes.normal) g.computeVertexNormals();
+    (Array.isArray(o.material)?o.material:[o.material]).forEach(function(mt){ if(mt) mats.set(mt,(mats.get(mt)||0)+n); });
+    o.userData.comp=c; o.userData.base=o.material; });
+  if(!tris) throw new Error('That file has no meshes in it.');
+  removeModel();
+  var GL=/glass|window|windshield|windscreen/i, NOT=/tire|tyre|rubber|chrome|light|lamp|interior|leather|seat|wheel|rim|black|plastic|logo|carpet|mirror|grill|engine|chassis|under/i, YES=/paint|body|exterior|shell|kaross/i;
+  var paint=[], best=null, bestN=0;
+  mats.forEach(function(n,mt){ var nm=mt.name||''; if(GL.test(nm)||(mt.transparent&&mt.opacity<0.9)){ mt.userData.kind='glass'; return; }
+    if(YES.test(nm)&&!NOT.test(nm)){ mt.userData.kind='paint'; paint.push(mt); } else if(!NOT.test(nm)&&n>bestN){ best=mt; bestN=n; } });
+  if(!paint.length&&best){ best.userData.kind='paint'; paint.push(best); }
+  piece.add(holder);
+  custom={c:c, holder:holder, rot:rot, obj:obj, name:name, tris:Math.round(tris), yaw:0, tip:0, paint:paint};
+  fitModel(true);
+  var pn=paint.map(function(mt){ return mt.name||'unnamed'; }).slice(0,4).join(', ');
+  c.specs=[['File',name],['Triangles',custom.tris.toLocaleString('en-US')],['Scaled to','4,950 mm long'],['Paint swatches recolour',pn||'nothing found']];
+  syncParts(); setBody('solid'); refresh(c); flowsDirty=true;
+  mineShow(name, custom.tris.toLocaleString('en-US')+' triangles, scaled to the 4,950 mm body length. If it faces the wrong way or lies on its side, use the buttons below. Paint swatches recolour: '+(pn||'nothing found')+'.', false, true);
+}
+function loadFile(file){ if(!file) return;
+  if(file.size>400e6){ mineShow(file.name,'That file is over 400 MB, which is more than a browser tab can load reliably. Export a lighter version.',true,false); return; }
+  mineShow(file.name,'Reading the file…',false,false);
+  parseModel(file).then(function(obj){ useModel(obj,file.name); }).catch(function(err){ var why=(err&&err.message)||'That file could not be read.';
+    if(custom) mineShow(custom.name, file.name+' was not loaded. '+why+' The earlier model is still shown.', true, true); else mineShow(file.name, why, true, false); });
+}
+var fileIn=document.getElementById('modelfile');
+document.getElementById('loadbtn').addEventListener('click',function(){ fileIn.click(); });
+fileIn.addEventListener('change',function(){ var f=fileIn.files[0]; fileIn.value=''; loadFile(f); });
+document.getElementById('mrem').addEventListener('click',removeModel);
+document.getElementById('mturn').addEventListener('click',function(){ if(custom){ custom.yaw=(custom.yaw+1)%4; fitModel(false); } });
+document.getElementById('mtip').addEventListener('click',function(){ if(custom){ custom.tip=(custom.tip+1)%4; fitModel(false); } });
+stage.addEventListener('dragover',function(ev){ ev.preventDefault(); stage.classList.add('drop'); });
+stage.addEventListener('dragleave',function(){ stage.classList.remove('drop'); });
+stage.addEventListener('drop',function(ev){ ev.preventDefault(); stage.classList.remove('drop'); loadFile(ev.dataTransfer && ev.dataTransfer.files[0]); });
 
 /* ---------- camera ---------- */
 var target=new T.Vector3(0,0.8,0), baseDist=9, DIR=new T.Vector3(0.66,0.36,0.66).normalize();
@@ -950,7 +1040,7 @@ setVariant('16');
 SYS.body.comps.forEach(refresh);
 controls.autoRotate = !reduce; rotT.setAttribute('aria-pressed', String(!reduce));
 resize(); resetView(); measure();
-window.__xc90 = {ready:true, setBody:setBody, setVariant:setVariant, setPaint:setPaint, setExplode:function(v){ exIn.value=v; exIn.dispatchEvent(new Event('input')); }, select:function(id){ select(byId[id],true); }, count:comps.length};
+window.__xc90 = {ready:true, hasCustom:function(){ return custom ? custom.tris : 0; }, setBody:setBody, setVariant:setVariant, setPaint:setPaint, setExplode:function(v){ exIn.value=v; exIn.dispatchEvent(new Event('input')); }, select:function(id){ select(byId[id],true); }, count:comps.length};
 tick();
 })();
 </script>
